@@ -13,16 +13,19 @@ export function blankField(form) {
   return `${blank.closest('label').querySelector('span').textContent} can't be empty.`;
 }
 
-/** Modal dialog. With onSubmit it is a form; without, it only has a Close button. */
-export function Dialog({ title, submit, danger, onSubmit, onClose, children }) {
+/**
+ * Modal dialog. With onSubmit it is a form; without, it only has a Close button.
+ * check may return a message, which keeps the dialog open with everything typed so far.
+ */
+export function Dialog({ title, submit, danger, check, onSubmit, onClose, children }) {
   const ref = useRef();
   const [problem, setProblem] = useState('');
   useEffect(() => { ref.current.showModal(); }, []);
   function submitted(event) {
     event.preventDefault();
-    const blank = blankField(event.target);
-    setProblem(blank);
-    if (blank) return;
+    const found = blankField(event.target) || check?.() || '';
+    setProblem(found);
+    if (found) return;
     onSubmit?.();
     ref.current.close();
   }
@@ -60,13 +63,15 @@ export function StoryDialog({ team, story, send, onClose }) {
   const [estimate, setEstimate] = useState(story.estimate ?? '');
   const [opened] = useState(story);
   const storyId = story.id;
+  const check = () => (link.trim() && !/^https?:\/\/[^\s/]+/i.test(link.trim())
+    ? 'The link must start with http:// or https://.' : '');
   function save() {
     const changes = changedFields(opened, { title, link, notes, estimate: estimate || null });
     if (Object.keys(changes).length) send('editStory', { storyId, ...changes });
   }
   return html`
     <${Dialog} title="Edit story" submit="Save" onClose=${onClose}
-      onSubmit=${save}
+      check=${check} onSubmit=${save}
       danger=${html`<${DeleteButton} label="Delete story" onDelete=${() => { send('deleteStory', { storyId }); onClose(); }} />`}>
       <${Field} label="Title">
         <input value=${title} onInput=${(e) => setTitle(e.target.value)} required maxlength="200" />
