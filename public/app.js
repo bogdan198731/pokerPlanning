@@ -3,7 +3,7 @@ import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
 import { SprintView } from './sprints.js';
 import { DECKS } from './shared.js';
-import { Dialog, Field, changedFields } from './ui.js';
+import { Dialog, Field, blankField, changedFields } from './ui.js';
 
 function Home() {
   const [name, setName] = useState('');
@@ -85,11 +85,19 @@ function ProfileFields({ name, setName, spectator, setSpectator }) {
 function JoinForm({ onJoin }) {
   const [name, setName] = useState('');
   const [spectator, setSpectator] = useState(false);
+  const [problem, setProblem] = useState('');
+  function join(event) {
+    event.preventDefault();
+    const blank = blankField(event.target);
+    setProblem(blank);
+    if (!blank) onJoin({ name: name.trim(), spectator });
+  }
   return html`
     <main class="center">
-      <form class="panel stack" onSubmit=${(e) => { e.preventDefault(); if (name.trim()) onJoin({ name: name.trim(), spectator }); }}>
+      <form class="panel stack" onSubmit=${join}>
         <h1>Join your team</h1>
         <${ProfileFields} ...${{ name, setName, spectator, setSpectator }} />
+        ${problem && html`<p class="error" role="alert">${problem}</p>`}
         <button class="primary">Join</button>
       </form>
     </main>`;
@@ -149,6 +157,7 @@ function Team({ teamId }) {
   const [team, setTeam] = useState(null);
   const [online, setOnline] = useState(true);
   const [missing, setMissing] = useState(false);
+  const [refusal, setRefusal] = useState(null); // why the server would not let us in
   const [toast, setToast] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [view, setView] = useState(location.hash === '#sprints' ? 'sprints' : 'estimate');
@@ -160,9 +169,9 @@ function Team({ teamId }) {
   useEffect(() => {
     if (!joined) return undefined;
     connection.current = connect(teamId, () => latestProfile.current, {
-      onTeam: setTeam,
+      onTeam: (next) => { setRefusal(null); setTeam(next); },
       onStatus: setOnline,
-      onError: (message) => setToast({ message }),
+      onError: (message) => { setRefusal(message); setToast({ message }); },
       onMissing: () => { recentTeams.forget(teamId); setMissing(true); },
     });
     return () => connection.current.stop();
@@ -201,6 +210,13 @@ function Team({ teamId }) {
     </div></main>`;
   }
   if (!me) return html`<${JoinForm} onJoin=${updateProfile} />`;
+  if (!team && refusal) {
+    return html`<main class="center"><div class="panel stack">
+      <h1>Can't join this team</h1>
+      <p role="alert">${refusal}</p>
+      <button class="primary" onClick=${() => location.reload()}>Try again</button>
+    </div></main>`;
+  }
   if (!team) {
     return html`<main class="center"><p role="status">${online ? 'Joining…' : "Can't reach the server. Retrying…"}</p></main>`;
   }

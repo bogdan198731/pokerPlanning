@@ -5,15 +5,33 @@ export function Field({ label, hint, children }) {
   return html`<label class="field"><span>${label}</span>${children}${hint && html`<small>${hint}</small>`}</label>`;
 }
 
+/** Browsers accept spaces in a required field; this does not. Returns a message, or '' if all is well. */
+export function blankField(form) {
+  const blank = [...form.elements].find((el) => el.required && !el.value.trim());
+  if (!blank) return '';
+  blank.focus();
+  return `${blank.closest('label').querySelector('span').textContent} can't be empty.`;
+}
+
 /** Modal dialog. With onSubmit it is a form; without, it only has a Close button. */
 export function Dialog({ title, submit, danger, onSubmit, onClose, children }) {
   const ref = useRef();
+  const [problem, setProblem] = useState('');
   useEffect(() => { ref.current.showModal(); }, []);
+  function submitted(event) {
+    event.preventDefault();
+    const blank = blankField(event.target);
+    setProblem(blank);
+    if (blank) return;
+    onSubmit?.();
+    ref.current.close();
+  }
   return html`
     <dialog ref=${ref} onClose=${onClose} aria-label=${title}>
-      <form class="stack" onSubmit=${(e) => { e.preventDefault(); onSubmit?.(); ref.current.close(); }}>
+      <form class="stack" onSubmit=${submitted}>
         <h2>${title}</h2>
         ${children}
+        ${problem && html`<p class="error" role="alert">${problem}</p>`}
         <div class="row end">
           ${danger}
           <button type="button" onClick=${() => ref.current.close()}>${onSubmit ? 'Cancel' : 'Close'}</button>

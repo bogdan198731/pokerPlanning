@@ -15,7 +15,11 @@ if (!token) {
 }
 
 export const profile = {
-  get: () => read('poker.profile', null),
+  // Without a usable name the server refuses to let anyone in, so ask again.
+  get() {
+    const saved = read('poker.profile', null);
+    return typeof saved?.name === 'string' && saved.name.trim() ? saved : null;
+  },
   set: (value) => write('poker.profile', value),
 };
 
