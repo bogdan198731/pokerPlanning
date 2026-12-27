@@ -114,6 +114,34 @@ test('a saved round is marked as settled until the team votes again', async () =
   assert.equal(story().estimate, '3');
 });
 
+test('the discussion timer is shared, can be extended, and clears when the team moves on', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  const [first, second] = ana.team.stories;
+  ana.send('startTimer', { storyId: first.id, seconds: 60 });
+  await bo.until(() => bo.team.timer, 'timer to reach Bo');
+  assert.ok(bo.team.timer.remaining > 55_000 && bo.team.timer.remaining <= 60_000);
+  bo.send('extendTimer', { seconds: 60 });
+  await ana.until(() => ana.team.timer?.remaining > 110_000, 'extra minute');
+  bo.send('vote', { storyId: first.id, value: '3' });
+  await ana.until(() => ana.current.votes.length === 1, 'vote');
+  assert.ok(ana.team.timer, 'voting keeps the timer');
+
+  bo.send('select', { storyId: second.id });
+  await ana.until(() => ana.team.currentId === second.id, 'next story');
+  assert.equal(ana.team.timer, null);
+  ana.send('startTimer', { storyId: first.id, seconds: 60 }); // late click about the old story
+  await ana.until(() => ana.error, 'refusal');
+  for (const seconds of [0, -5, 1e9, '60', null]) {
+    ana.error = null;
+    ana.send('startTimer', { storyId: second.id, seconds });
+    await ana.until(() => ana.error, `${seconds} to be refused`);
+  }
+  ana.send('startTimer', { storyId: second.id, seconds: 60 });
+  await bo.until(() => bo.team.timer, 'second timer');
+  bo.send('stopTimer');
+  await ana.until(() => !ana.team.timer, 'stop');
+});
+
 test('a lone voter does not trigger the automatic reveal', async () => {
   const { players: [ana] } = await table('Ana');
   ana.send('vote', { storyId: ana.current.id, value: '3' });

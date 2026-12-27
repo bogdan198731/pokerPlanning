@@ -45,7 +45,8 @@ export function connect(teamId, getProfile, { onTeam, onStatus, onError, onMissi
       if (msg.type === 'error') return onError(msg.message);
       attempts = 0;
       onStatus(true);
-      onTeam(msg.team);
+      const countdown = msg.team.timer;
+      onTeam({ ...msg.team, timer: countdown && { endsAt: Date.now() + countdown.remaining } });
     };
     ws.onclose = (event) => {
       if (stopped) return;

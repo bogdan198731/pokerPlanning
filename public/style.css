@@ -111,6 +111,10 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .story-head { display: grid; gap: 8px; }
 .story-head h2 { font-size: 1.75rem; font-weight: 700; }
 .story-head .quiet:first-child { margin-inline-start: -8px; }
+.timer { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.timer select { width: auto; }
+.clock { min-width: 3.2ch; font-size: 1.75rem; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; margin-inline-end: 6px; }
+.timer.up .clock { color: var(--red); font-size: 1.375rem; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70ch; }
 .felt { background: var(--felt); color: #fff; border-radius: 18px; padding: 32px 24px 24px; display: grid; gap: 28px; flex: 1; align-content: center; }
 .players { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 20px; }

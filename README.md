@@ -3,7 +3,7 @@
 Real-time planning poker and sprint planning for several teams on one server.
 
 - **Teams:** each team gets its own private link. Teams never see each other's data.
-- **Estimate:** votes stay hidden on the server until they are revealed. The app points out who voted far from the rest and suggests the median card.
+- **Estimate:** votes stay hidden on the server until they are revealed. The app points out who voted far from the rest and suggests the median card. A shared timer keeps discussions short.
 - **Sprints:** drag stories from the backlog into sprints and see points against capacity. Export everything to CSV.
 - **Decks:** Fibonacci, modified Fibonacci, powers of 2, T-shirt sizes, or your own.
 

@@ -1,5 +1,6 @@
 import { html, useState } from './vendor/htm-preact.js';
 import { BREAK, SPECIAL_CARDS, UNSURE, summarise } from './shared.js';
+import { Timer } from './timer.js';
 import { AddStories, StoryDialog } from './ui.js';
 
 const CARD_NAMES = { [UNSURE]: 'Not sure', [BREAK]: 'Need a break' };
@@ -124,6 +125,7 @@ export function EstimateView({ team, send }) {
               ${story.estimate !== null && html`<span>Estimate <b class="chip">${story.estimate}</b></span>`}
               ${story.link && html`<a href=${story.link} target="_blank" rel="noopener noreferrer">Open ticket</a>`}
               <button class="quiet" onClick=${() => setEditing(true)}>Edit story</button>
+              <${Timer} key=${story.id} ...${{ team, story, send }} />
             </div>
             ${story.notes && html`<p class="notes">${story.notes}</p>`}
           </div>
