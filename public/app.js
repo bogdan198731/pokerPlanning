@@ -12,6 +12,12 @@ function Home() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const recent = recentTeams.get();
+  useEffect(() => {
+    // Going back can restore this page as it was left, with the button still disabled.
+    const onShow = (event) => { if (event.persisted) setBusy(false); };
+    addEventListener('pageshow', onShow);
+    return () => removeEventListener('pageshow', onShow);
+  }, []);
   const customCards = custom.split(/[\s,]+/).filter(Boolean);
   const preview = deck === 'custom'
     ? orderDeck([...new Set(customCards)].filter((c) => !SPECIAL_CARDS.includes(c)))
@@ -235,7 +241,7 @@ function Team({ teamId }) {
         <a href="#sprints" aria-current=${view === 'sprints' ? 'page' : null}>Sprints</a>
       </nav>
       <div class="top-actions">
-        <button onClick=${() => setDialog('settings')}>${me.name}${me.spectator ? ' (observing)' : ''}</button>
+        <button class="me" title="Your name and settings" onClick=${() => setDialog('settings')}>${me.name}${me.spectator ? ' (observing)' : ''}</button>
         <button class="primary" onClick=${() => setDialog('invite')}>Invite</button>
       </div>
     </header>
