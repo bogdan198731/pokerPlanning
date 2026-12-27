@@ -31,51 +31,105 @@ export const recentTeams = {
   forget: (id) => write('poker.recent', recentTeams.get().filter((t) => t.id !== id)),
 };
 
-/** Keeps one team connected, rejoining automatically after a drop. */
-export function connect(teamId, getProfile, { onTeam, onStatus, onError, onMissing }) {
+/**
+ * Keeps one team connected, rejoining automatically after a drop.
+ * A phone that slept or lost its network can hold a dead connection that still looks open,
+ * so the page asks the server for a sign of life and starts afresh when none comes.
+ */
+export function connect(teamId, getProfile, { onTeam, onStatus, onError, onMissing },
+  { checkEvery = 20000, patience = 5000 } = {}) {
   let ws;
-  let timer;
+  let retry;
+  let deadline;
   let attempts = 0;
   let stopped = false;
 
   const join = () => ws.send(JSON.stringify({ type: 'join', teamId, token, ...getProfile() }));
 
+  function dropped(code) {
+    clearTimeout(deadline);
+    deadline = undefined;
+    if (stopped) return;
+    if (code === 4004) {
+      stop();
+      onMissing();
+      return;
+    }
+    onStatus(false);
+    attempts += 1;
+    clearTimeout(retry);
+    retry = setTimeout(open, Math.min(10000, 400 * 2 ** attempts) * (0.7 + Math.random() * 0.6));
+  }
+
   function open() {
-    clearTimeout(timer);
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    ws.onopen = join;
-    ws.onmessage = (event) => {
+    clearTimeout(retry);
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws = socket;
+    socket.onopen = join;
+    socket.onmessage = (event) => {
+      if (socket !== ws) return;
+      clearTimeout(deadline);
+      deadline = undefined;
       const msg = JSON.parse(event.data);
-      if (msg.type === 'error') return onError(msg.message);
+      if (msg.type === 'pong') return;
+      if (msg.type === 'error') {
+        onError(msg.message);
+        return;
+      }
       attempts = 0;
       onStatus(true);
       const countdown = msg.team.timer;
       onTeam({ ...msg.team, timer: countdown && { endsAt: Date.now() + countdown.remaining } });
     };
-    ws.onclose = (event) => {
-      if (stopped) return;
-      if (event.code === 4004) return onMissing();
-      onStatus(false);
-      attempts += 1;
-      timer = setTimeout(open, Math.min(10000, 400 * 2 ** attempts) * (0.7 + Math.random() * 0.6));
-    };
+    socket.onclose = (event) => { if (socket === ws) dropped(event.code); };
   }
+
+  function check() {
+    if (stopped || document.visibilityState === 'hidden' || deadline !== undefined) return;
+    if (ws.readyState === WebSocket.CONNECTING) return;
+    if (ws.readyState !== WebSocket.OPEN) {
+      open(); // back on screen or online: no need to sit out the retry delay
+      return;
+    }
+    ws.send('{"type":"ping"}');
+    deadline = setTimeout(() => {
+      const dead = ws;
+      ws = null; // its close event can take minutes, so stop listening to it
+      dead.close();
+      dropped();
+    }, patience);
+  }
+
+  function stop() {
+    stopped = true;
+    clearTimeout(retry);
+    clearTimeout(deadline);
+    clearInterval(checking);
+    document.removeEventListener('visibilitychange', wake);
+    removeEventListener('online', wake);
+    ws?.close();
+  }
+
   open();
+  // The interval leaves reconnecting to the retry delay; it only tests open connections.
+  const checking = setInterval(() => { if (ws?.readyState === WebSocket.OPEN) check(); }, checkEvery);
+  function wake() {
+    if (stopped || document.visibilityState === 'hidden') return;
+    if (ws) check(); else open();
+  }
+  document.addEventListener('visibilitychange', wake);
+  addEventListener('online', wake);
 
   return {
-    rejoin() { if (ws.readyState === WebSocket.OPEN) join(); },
+    rejoin() { if (ws?.readyState === WebSocket.OPEN) join(); },
     send(type, payload) {
-      if (ws.readyState !== WebSocket.OPEN) {
+      if (ws?.readyState !== WebSocket.OPEN) {
         onError('You are offline. Try again once you are reconnected.');
         return false;
       }
       ws.send(JSON.stringify({ type, payload }));
       return true;
     },
-    stop() {
-      stopped = true;
-      clearTimeout(timer);
-      ws.close();
-    },
+    stop,
   };
 }

@@ -163,6 +163,7 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
       try {
         let msg;
         try { msg = JSON.parse(raw); } catch { throw new UserError('Invalid message.'); }
+        if (msg?.type === 'ping') return ws.send('{"type":"pong"}');
         if (msg?.type === 'join') {
           if (ws.teamId && ws.teamId !== msg.teamId) throw new UserError('Already in another team.');
           return join_(ws, msg);
