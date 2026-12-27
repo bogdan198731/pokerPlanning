@@ -29,15 +29,25 @@ export function DeleteButton({ label, onDelete }) {
     onClick=${() => (armed ? onDelete() : setArmed(true))}>${armed ? 'Click again to delete' : label}</button>`;
 }
 
+/** Only the fields that differ from what the form started with. */
+export function changedFields(before, after) {
+  return Object.fromEntries(Object.entries(after).filter(([key, value]) => value !== before[key]));
+}
+
 export function StoryDialog({ team, story, send, onClose }) {
   const [title, setTitle] = useState(story.title);
   const [link, setLink] = useState(story.link);
   const [notes, setNotes] = useState(story.notes);
   const [estimate, setEstimate] = useState(story.estimate ?? '');
+  const [opened] = useState(story);
   const storyId = story.id;
+  function save() {
+    const changes = changedFields(opened, { title, link, notes, estimate: estimate || null });
+    if (Object.keys(changes).length) send('editStory', { storyId, ...changes });
+  }
   return html`
     <${Dialog} title="Edit story" submit="Save" onClose=${onClose}
-      onSubmit=${() => send('editStory', { storyId, title, link, notes, estimate: estimate || null })}
+      onSubmit=${save}
       danger=${html`<${DeleteButton} label="Delete story" onDelete=${() => { send('deleteStory', { storyId }); onClose(); }} />`}>
       <${Field} label="Title">
         <input value=${title} onInput=${(e) => setTitle(e.target.value)} required maxlength="200" />

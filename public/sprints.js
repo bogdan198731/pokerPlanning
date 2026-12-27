@@ -1,6 +1,6 @@
 import { html, useState } from './vendor/htm-preact.js';
 import { deckIsNumeric, groupBySprint, sumPoints } from './shared.js';
-import { AddStories, DeleteButton, Dialog, Field, StoryDialog } from './ui.js';
+import { AddStories, DeleteButton, Dialog, Field, StoryDialog, changedFields } from './ui.js';
 
 const count = (n, word, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`;
 
@@ -8,11 +8,17 @@ function SprintDialog({ sprint, numeric, send, onClose }) {
   const [name, setName] = useState(sprint?.name ?? '');
   const [goal, setGoal] = useState(sprint?.goal ?? '');
   const [capacity, setCapacity] = useState(sprint?.capacity ?? '');
-  const payload = { sprintId: sprint?.id, name, goal, capacity };
+  const [opened] = useState(sprint);
+  const values = { name, goal, capacity: capacity === '' ? null : Number(capacity) };
+  function save() {
+    if (!sprint) return send('addSprint', values);
+    const changes = changedFields(opened, values);
+    return Object.keys(changes).length > 0 && send('editSprint', { sprintId: sprint.id, ...changes });
+  }
   return html`
     <${Dialog} title=${sprint ? 'Edit sprint' : 'New sprint'} submit=${sprint ? 'Save' : 'Create sprint'} onClose=${onClose}
-      onSubmit=${() => send(sprint ? 'editSprint' : 'addSprint', payload)}
-      danger=${sprint && html`<${DeleteButton} label="Delete sprint" onDelete=${() => { send('deleteSprint', payload); onClose(); }} />`}>
+      onSubmit=${save}
+      danger=${sprint && html`<${DeleteButton} label="Delete sprint" onDelete=${() => { send('deleteSprint', { sprintId: sprint.id }); onClose(); }} />`}>
       <${Field} label="Name">
         <input value=${name} onInput=${(e) => setName(e.target.value)} required maxlength="60" autofocus />
       <//>

@@ -54,7 +54,7 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
 
   async function handle(req, res) {
     const path = new URL(req.url, 'http://localhost').pathname;
-    if (path === '/healthz') return send(res, 200, { ok: true });
+    if (path === '/healthz') return send(res, 200, { ok: true, version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) });
 
     if (path === '/api/teams' && req.method === 'POST') {
       const ip = clientIp(req);

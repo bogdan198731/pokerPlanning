@@ -3,7 +3,7 @@ import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
 import { SprintView } from './sprints.js';
 import { DECKS } from './shared.js';
-import { Dialog, Field } from './ui.js';
+import { Dialog, Field, changedFields } from './ui.js';
 
 function Home() {
   const [name, setName] = useState('');
@@ -100,9 +100,11 @@ function SettingsDialog({ team, me, send, onProfile, onClose }) {
   const [spectator, setSpectator] = useState(me.spectator);
   const [teamName, setTeamName] = useState(team.name);
   const [autoReveal, setAutoReveal] = useState(team.autoReveal);
+  const [opened] = useState({ name: team.name, autoReveal: team.autoReveal });
   function save() {
     if (name.trim() !== me.name || spectator !== me.spectator) onProfile({ name: name.trim(), spectator });
-    if (teamName.trim() !== team.name || autoReveal !== team.autoReveal) send('settings', { name: teamName, autoReveal });
+    const changes = changedFields(opened, { name: teamName.trim(), autoReveal });
+    if (Object.keys(changes).length) send('settings', changes);
   }
   return html`
     <${Dialog} title="Settings" submit="Save" onSubmit=${save} onClose=${onClose}>

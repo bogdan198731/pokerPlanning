@@ -105,8 +105,10 @@ function Hand({ team, story, send }) {
 }
 
 export function EstimateView({ team, send }) {
-  const [editing, setEditing] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const story = team.stories.find((s) => s.id === team.currentId);
+  // Stay on the story being edited even when the team moves on to another one.
+  const editing = team.stories.find((s) => s.id === editingId);
   const voters = team.members.filter((m) => !m.spectator);
   const spectator = !voters.some((m) => m.id === team.me);
   const summary = story?.revealed ? summarise(story.votes, team.deck) : null;
@@ -124,7 +126,7 @@ export function EstimateView({ team, send }) {
             <div class="row">
               ${story.estimate !== null && html`<span>Estimate <b class="chip">${story.estimate}</b></span>`}
               ${story.link && html`<a href=${story.link} target="_blank" rel="noopener noreferrer">Open ticket</a>`}
-              <button class="quiet" onClick=${() => setEditing(true)}>Edit story</button>
+              <button class="quiet" onClick=${() => setEditingId(story.id)}>Edit story</button>
               <${Timer} key=${story.id} ...${{ team, story, send }} />
             </div>
             ${story.notes && html`<p class="notes">${story.notes}</p>`}
@@ -143,6 +145,6 @@ export function EstimateView({ team, send }) {
             : html`<${Hand} ...${{ team, story, send }} />`)}`}
       </section>
       <${StoryList} team=${team} send=${send} />
-      ${editing && story && html`<${StoryDialog} key=${story.id} ...${{ team, story, send }} onClose=${() => setEditing(false)} />`}
+      ${editing && html`<${StoryDialog} key=${editing.id} story=${editing} ...${{ team, send }} onClose=${() => setEditingId(null)} />`}
     </main>`;
 }

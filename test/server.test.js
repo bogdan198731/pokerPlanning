@@ -142,6 +142,24 @@ test('the discussion timer is shared, can be extended, and clears when the team 
   await ana.until(() => !ana.team.timer, 'stop');
 });
 
+test('an edit changes only the fields it names', async () => {
+  const { players: [ana] } = await table('Ana');
+  const storyId = ana.current.id;
+  const story = () => ana.team.stories.find((s) => s.id === storyId);
+  ana.send('editStory', { storyId, estimate: '5' });
+  await ana.until(() => story().estimate === '5', 'estimate');
+  ana.send('editStory', { storyId, notes: 'Typed slowly' });
+  await ana.until(() => story().notes, 'notes');
+  assert.deepEqual([story().title, story().estimate], ['Login', '5']);
+  ana.send('editStory', { storyId, estimate: null });
+  await ana.until(() => story().estimate === null, 'cleared estimate');
+  ana.send('addSprint', { name: 'S1', goal: 'G', capacity: 20 });
+  await ana.until(() => ana.team.sprints.length, 'sprint');
+  ana.send('editSprint', { sprintId: ana.team.sprints[0].id, capacity: null });
+  await ana.until(() => ana.team.sprints[0].capacity === null, 'cleared capacity');
+  assert.equal(ana.team.sprints[0].goal, 'G');
+});
+
 test('a lone voter does not trigger the automatic reveal', async () => {
   const { players: [ana] } = await table('Ana');
   ana.send('vote', { storyId: ana.current.id, value: '3' });
