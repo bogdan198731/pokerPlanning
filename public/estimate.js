@@ -1,0 +1,137 @@
+import { html, useState } from './vendor/htm-preact.js';
+import { BREAK, SPECIAL_CARDS, UNSURE, summarise } from './shared.js';
+import { AddStories, StoryDialog } from './ui.js';
+
+const CARD_NAMES = { [UNSURE]: 'Not sure', [BREAK]: 'Need a break' };
+const listNames = new Intl.ListFormat('en', { type: 'conjunction' });
+
+function StoryList({ team, send }) {
+  const open = team.stories.filter((s) => s.estimate === null);
+  const done = team.stories.filter((s) => s.estimate !== null);
+  const item = (s) => html`
+    <li key=${s.id}>
+      <button class="story-link" aria-current=${s.id === team.currentId ? 'true' : null} onClick=${() => send('select', { storyId: s.id })}>
+        <span>${s.title}</span>
+        ${s.estimate !== null
+          ? html`<b class="chip">${s.estimate}</b>`
+          : s.votes.length > 0 && html`<small>${s.votes.length} voted</small>`}
+      </button>
+    </li>`;
+  return html`
+    <aside class="stories" aria-label="Stories">
+      <${AddStories} send=${send} />
+      ${open.length > 0 && html`<h2>To estimate <small>${open.length}</small></h2><ul>${open.map(item)}</ul>`}
+      ${done.length > 0 && html`<h2>Estimated <small>${done.length}</small></h2><ul>${done.map(item)}</ul>`}
+    </aside>`;
+}
+
+function Players({ team, story, summary }) {
+  const votes = new Map(story.votes.map((v) => [v.id, v]));
+  const voters = team.members.filter((m) => !m.spectator);
+  // Someone who voted and then left still has a card on the table.
+  const gone = story.votes.filter((v) => !voters.some((m) => m.id === v.id));
+  const observers = team.members.filter((m) => m.spectator);
+  const player = ({ id, name }, away) => {
+    const vote = votes.get(id);
+    const outlier = Boolean(vote) && summary?.outliers.includes(vote.value);
+    const state = !vote ? 'empty' : story.revealed ? 'face' : 'back';
+    const label = !vote ? (story.revealed ? 'did not vote' : 'choosing') : story.revealed ? `voted ${CARD_NAMES[vote.value] ?? vote.value}` : 'has voted';
+    return html`
+      <li key=${id} class=${away ? 'away' : ''}>
+        <span class=${`card ${state} ${outlier ? 'outlier' : ''}`} role="img" aria-label=${label}>${state === 'face' ? vote.value : ''}</span>
+        <span class="player-name">${name}${id === team.me ? ' (you)' : ''}</span>
+      </li>`;
+  };
+  return html`
+    <ul class="players">${voters.map((m) => player(m, false))}${gone.map((v) => player(v, true))}</ul>
+    ${voters.length + gone.length === 0 && html`<p>Everyone here is observing. Someone needs to vote.</p>`}
+    ${observers.length > 0 && html`<p class="observers">Observing: ${observers.map((m) => m.name).join(', ')}</p>`}`;
+}
+
+function Results({ team, story, summary, send }) {
+  const [picked, setPicked] = useState(null);
+  const choice = picked ?? summary.suggestion ?? '';
+  const outliers = listNames.format(summary.outliers.flatMap((value) =>
+    story.votes.filter((v) => v.value === value).map((v) => `${v.name} (${value})`)));
+  const most = Math.max(...summary.distribution.map((d) => d.count));
+  let headline = 'Close enough to settle';
+  if (!summary.counted) headline = 'No estimates in this round';
+  else if (summary.counted === 1) headline = 'Only one estimate';
+  else if (summary.consensus) headline = `Everyone agrees on ${summary.suggestion}`;
+  else if (summary.wide) headline = `From ${summary.low} to ${summary.high}: talk it through`;
+  return html`
+    <section class="results" aria-label="Results">
+      <div class="results-text">
+        <h3 role="status">${headline}</h3>
+        ${summary.wide && html`<p>Ask ${outliers} to explain, then vote again.</p>`}
+        ${summary.average !== null && !summary.consensus && html`<p>Average ${summary.average}</p>`}
+      </div>
+      ${summary.distribution.length > 1 && html`
+        <ul class="bars">${summary.distribution.map((d) => html`
+          <li><b>${d.value}</b><i style=${{ width: `${(d.count / most) * 100}%` }}></i><span>${d.count}</span></li>`)}
+        </ul>`}
+      <form class="row" onSubmit=${(e) => { e.preventDefault(); if (choice) send('accept', { storyId: story.id, value: choice }); }}>
+        <label class="inline">Estimate
+          <select value=${choice} onChange=${(e) => setPicked(e.target.value)} required>
+            ${!summary.suggestion && html`<option value="">Choose</option>`}
+            ${team.deck.map((c) => html`<option value=${c}>${c}</option>`)}
+          </select>
+        </label>
+        <button class="primary">Save estimate</button>
+        <button type="button" onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
+      </form>
+    </section>`;
+}
+
+function Hand({ team, story, send }) {
+  return html`
+    <div class="hand" role="group" aria-label="Your cards">
+      ${[...team.deck, ...SPECIAL_CARDS].map((value) => {
+        const chosen = story.myVote === value;
+        return html`<button class="card" key=${value} aria-pressed=${chosen} aria-label=${CARD_NAMES[value] ?? value} title=${CARD_NAMES[value] ?? null}
+          onClick=${() => send('vote', { storyId: story.id, value: chosen ? null : value })}>${value}</button>`;
+      })}
+    </div>`;
+}
+
+export function EstimateView({ team, send }) {
+  const [editing, setEditing] = useState(false);
+  const story = team.stories.find((s) => s.id === team.currentId);
+  const voters = team.members.filter((m) => !m.spectator);
+  const spectator = !voters.some((m) => m.id === team.me);
+  const summary = story?.revealed ? summarise(story.votes, team.deck) : null;
+  const voted = voters.filter((m) => story?.votes.some((v) => v.id === m.id)).length;
+
+  return html`
+    <main class="estimate">
+      <section class="table-area">
+        ${!story ? html`
+          <div class="blank"><h2>What are you estimating first?</h2>
+          <p>Add your stories and the first one lands here, ready for votes.</p>
+          <p class="muted">Here now: ${team.members.map((m) => m.name).join(', ')}</p></div>` : html`
+          <div class="story-head">
+            <h2>${story.title}</h2>
+            <div class="row">
+              ${story.estimate !== null && html`<span>Estimate <b class="chip">${story.estimate}</b></span>`}
+              ${story.link && html`<a href=${story.link} target="_blank" rel="noopener noreferrer">Open ticket</a>`}
+              <button class="quiet" onClick=${() => setEditing(true)}>Edit story</button>
+            </div>
+            ${story.notes && html`<p class="notes">${story.notes}</p>`}
+          </div>
+          <div class="felt">
+            <${Players} team=${team} story=${story} summary=${summary} />
+            ${!story.revealed && html`
+              <div class="row reveal">
+                <span role="status">${voted} of ${voters.length} voted</span>
+                <button class="on-felt" disabled=${!story.votes.length} onClick=${() => send('reveal', { storyId: story.id })}>Reveal cards</button>
+              </div>`}
+          </div>
+          ${story.revealed && html`<${Results} key=${story.id} ...${{ team, story, summary, send }} />`}
+          ${!story.revealed && (spectator
+            ? html`<p class="hand-note">You're observing. To vote, click your name at the top and turn observing off.</p>`
+            : html`<${Hand} ...${{ team, story, send }} />`)}`}
+      </section>
+      <${StoryList} team=${team} send=${send} />
+      ${editing && story && html`<${StoryDialog} key=${story.id} ...${{ team, story, send }} onClose=${() => setEditing(false)} />`}
+    </main>`;
+}

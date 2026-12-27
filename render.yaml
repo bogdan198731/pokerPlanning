@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Render Blueprint: one always-on web service with a disk for team data.
+services:
+  - type: web
+    name: planning-poker
+    runtime: node
+    plan: 0.5c-512mb # the free plan cannot have a disk, so teams would be lost
+    region: frankfurt # cannot be changed after creation; also: oregon, ohio, virginia, singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: DATA_DIR
+        value: /var/data
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip # set by Cloudflare, which sits in front of Render
+    disk:
+      name: poker-data
+      mountPath: /var/data
+      sizeGB: 1 # can grow later, never shrink

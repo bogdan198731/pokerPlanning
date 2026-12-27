@@ -1,0 +1,230 @@
+import { html, render, useEffect, useRef, useState } from './vendor/htm-preact.js';
+import { connect, profile, recentTeams } from './connection.js';
+import { EstimateView } from './estimate.js';
+import { SprintView } from './sprints.js';
+import { DECKS } from './shared.js';
+import { Dialog, Field } from './ui.js';
+
+function Home() {
+  const [name, setName] = useState('');
+  const [deck, setDeck] = useState('fibonacci');
+  const [custom, setCustom] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const recent = recentTeams.get();
+  const customCards = custom.split(/[\s,]+/).filter(Boolean);
+  const preview = deck === 'custom' ? customCards : DECKS[deck].cards;
+
+  async function create(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/teams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, deck: deck === 'custom' ? customCards : deck }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error);
+      location.href = `/t/${body.id}`;
+    } catch (err) {
+      setError(err instanceof TypeError ? 'Could not reach the server. Check your connection and try again.' : err.message);
+      setBusy(false);
+    }
+  }
+
+  return html`
+    <main class="home">
+      <div class="home-intro">
+        <h1>Planning poker</h1>
+        <p>Estimate stories together, then plan them into sprints. Create a team, share its link, and everyone sees the same board live.</p>
+        <div class="fan" aria-hidden="true">
+          ${preview.slice(0, 9).map((c, i, all) => html`<span class="card" style=${{ '--turn': i - (all.length - 1) / 2 }}>${c}</span>`)}
+        </div>
+      </div>
+      <div class="home-side">
+        <form class="panel stack" onSubmit=${create}>
+          <h2>Create a team</h2>
+          <${Field} label="Team name">
+            <input value=${name} onInput=${(e) => setName(e.target.value)} required maxlength="60" autocomplete="off" />
+          <//>
+          <${Field} label="Cards" hint="The deck can't be changed later.">
+            <select value=${deck} onChange=${(e) => setDeck(e.target.value)}>
+              ${Object.entries(DECKS).map(([key, d]) => html`<option value=${key}>${d.label}: ${d.cards.join(', ')}</option>`)}
+              <option value="custom">Custom</option>
+            </select>
+          <//>
+          ${deck === 'custom' && html`
+            <${Field} label="Your cards, lowest to highest" hint="Separate them with commas or spaces.">
+              <input value=${custom} onInput=${(e) => setCustom(e.target.value)} required placeholder="1, 2, 4, 6, 10" autocomplete="off" />
+            <//>`}
+          ${error && html`<p class="error" role="alert">${error}</p>`}
+          <button class="primary" disabled=${busy}>Create team</button>
+        </form>
+        ${recent.length > 0 && html`
+          <nav class="panel" aria-label="Your recent teams">
+            <h2>Your recent teams</h2>
+            <ul class="recent">${recent.map((t) => html`<li><a href=${`/t/${t.id}`}>${t.name}</a></li>`)}</ul>
+          </nav>`}
+      </div>
+    </main>`;
+}
+
+function ProfileFields({ name, setName, spectator, setSpectator }) {
+  return html`
+    <${Field} label="Your name">
+      <input value=${name} onInput=${(e) => setName(e.target.value)} required maxlength="40" autocomplete="name" autofocus />
+    <//>
+    <label class="check">
+      <input type="checkbox" checked=${spectator} onChange=${(e) => setSpectator(e.target.checked)} />
+      <span>I'm observing, not voting</span>
+    </label>`;
+}
+
+function JoinForm({ onJoin }) {
+  const [name, setName] = useState('');
+  const [spectator, setSpectator] = useState(false);
+  return html`
+    <main class="center">
+      <form class="panel stack" onSubmit=${(e) => { e.preventDefault(); if (name.trim()) onJoin({ name: name.trim(), spectator }); }}>
+        <h1>Join your team</h1>
+        <${ProfileFields} ...${{ name, setName, spectator, setSpectator }} />
+        <button class="primary">Join</button>
+      </form>
+    </main>`;
+}
+
+function SettingsDialog({ team, me, send, onProfile, onClose }) {
+  const [name, setName] = useState(me.name);
+  const [spectator, setSpectator] = useState(me.spectator);
+  const [teamName, setTeamName] = useState(team.name);
+  const [autoReveal, setAutoReveal] = useState(team.autoReveal);
+  function save() {
+    if (name.trim() !== me.name || spectator !== me.spectator) onProfile({ name: name.trim(), spectator });
+    if (teamName.trim() !== team.name || autoReveal !== team.autoReveal) send('settings', { name: teamName, autoReveal });
+  }
+  return html`
+    <${Dialog} title="Settings" submit="Save" onSubmit=${save} onClose=${onClose}>
+      <h3>You</h3>
+      <${ProfileFields} ...${{ name, setName, spectator, setSpectator }} />
+      <h3>Everyone in the team</h3>
+      <${Field} label="Team name">
+        <input value=${teamName} onInput=${(e) => setTeamName(e.target.value)} required maxlength="60" />
+      <//>
+      <label class="check">
+        <input type="checkbox" checked=${autoReveal} onChange=${(e) => setAutoReveal(e.target.checked)} />
+        <span>Reveal cards as soon as everyone has voted</span>
+      </label>
+    <//>`;
+}
+
+function InviteDialog({ onClose }) {
+  const input = useRef();
+  const [copied, setCopied] = useState(false);
+  const link = location.origin + location.pathname;
+  async function copy() {
+    input.current.select();
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(document.execCommand('copy')); // plain http has no clipboard API
+    }
+  }
+  return html`
+    <${Dialog} title="Invite your team" onClose=${onClose}>
+      <p>Anyone with this link can join, vote and edit the board. Share it only with your team.</p>
+      <div class="row">
+        <input ref=${input} class="grow" readonly value=${link} aria-label="Team link" onFocus=${(e) => e.target.select()} />
+        <button type="button" class="primary" onClick=${copy}>${copied ? 'Copied' : 'Copy link'}</button>
+      </div>
+    <//>`;
+}
+
+function Team({ teamId }) {
+  const [me, setMe] = useState(profile.get);
+  const [team, setTeam] = useState(null);
+  const [online, setOnline] = useState(true);
+  const [missing, setMissing] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [view, setView] = useState(location.hash === '#sprints' ? 'sprints' : 'estimate');
+  const connection = useRef();
+  const latestProfile = useRef(me);
+  latestProfile.current = me;
+  const joined = Boolean(me);
+
+  useEffect(() => {
+    if (!joined) return undefined;
+    connection.current = connect(teamId, () => latestProfile.current, {
+      onTeam: setTeam,
+      onStatus: setOnline,
+      onError: (message) => setToast({ message }),
+      onMissing: () => { recentTeams.forget(teamId); setMissing(true); },
+    });
+    return () => connection.current.stop();
+  }, [teamId, joined]);
+
+  useEffect(() => {
+    if (!team) return;
+    document.title = `${team.name} · Planning poker`;
+    recentTeams.remember(team);
+  }, [team?.name]);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    const onHash = () => setView(location.hash === '#sprints' ? 'sprints' : 'estimate');
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+
+  function updateProfile(next) {
+    profile.set(next);
+    latestProfile.current = next;
+    setMe(next);
+    connection.current?.rejoin();
+  }
+
+  if (missing) {
+    return html`<main class="center"><div class="panel stack">
+      <h1>Team not found</h1>
+      <p>This link doesn't match any team. Check that you copied all of it, or create a new team.</p>
+      <a class="button primary" href="/">Create a team</a>
+    </div></main>`;
+  }
+  if (!me) return html`<${JoinForm} onJoin=${updateProfile} />`;
+  if (!team) {
+    return html`<main class="center"><p role="status">${online ? 'Joining…' : "Can't reach the server. Retrying…"}</p></main>`;
+  }
+
+  const send = (type, payload) => connection.current.send(type, payload);
+  const props = { team, send };
+
+  return html`
+    <header class="top">
+      <a class="logo" href="/" aria-label="All teams"><img src="/icon.svg" alt="" width="28" height="28" /></a>
+      <h1>${team.name}</h1>
+      <nav class="tabs" aria-label="Views">
+        <a href="#estimate" aria-current=${view === 'estimate' ? 'page' : null}>Estimate</a>
+        <a href="#sprints" aria-current=${view === 'sprints' ? 'page' : null}>Sprints</a>
+      </nav>
+      <div class="top-actions">
+        <button onClick=${() => setDialog('settings')}>${me.name}${me.spectator ? ' (observing)' : ''}</button>
+        <button class="primary" onClick=${() => setDialog('invite')}>Invite</button>
+      </div>
+    </header>
+    ${!online && html`<p class="offline" role="status">Connection lost. Reconnecting…</p>`}
+    ${view === 'estimate' ? html`<${EstimateView} ...${props} />` : html`<${SprintView} ...${props} />`}
+    ${dialog === 'settings' && html`<${SettingsDialog} ...${props} me=${me} onProfile=${updateProfile} onClose=${() => setDialog(null)} />`}
+    ${dialog === 'invite' && html`<${InviteDialog} onClose=${() => setDialog(null)} />`}
+    <div class="toast-area" role="alert">${toast && html`<p class="toast">${toast.message}</p>`}</div>`;
+}
+
+const match = location.pathname.match(/^\/t\/([^/]+)/);
+render(match ? html`<${Team} teamId=${match[1]} />` : html`<${Home} />`, document.getElementById('app'));

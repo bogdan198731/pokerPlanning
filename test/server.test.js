@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import WebSocket from 'ws';
+import { startServer } from '../server.js';
+
+let app;
+let dataDir;
+const clients = [];
+
+before(async () => {
+  dataDir = mkdtempSync(join(tmpdir(), 'poker-'));
+  app = await startServer({ port: 0, dataDir });
+});
+after(async () => {
+  await app.close();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+const url = (path) => `http://localhost:${app.port}${path}`;
+
+async function newTeam(body = { name: 'Alpha', deck: 'fibonacci' }) {
+  const res = await fetch(url('/api/teams'), { method: 'POST', body: JSON.stringify(body) });
+  return { status: res.status, ...(await res.json()) };
+}
+
+class Player {
+  constructor(teamId, name, { spectator = false, token = `token-for-${name}-padded` } = {}) {
+    this.raw = [];
+    this.error = null;
+    this.ws = new WebSocket(`ws://localhost:${app.port}/ws`);
+    this.ws.on('open', () => this.ws.send(JSON.stringify({ type: 'join', teamId, name, spectator, token })));
+    this.ws.on('message', (data) => {
+      this.raw.push(String(data));
+      const msg = JSON.parse(data);
+      if (msg.type === 'state') this.team = msg.team; else this.error = msg.message;
+    });
+    this.ws.on('close', (code) => { this.closed = code; });
+    clients.push(this);
+  }
+  send(type, payload) { this.ws.send(JSON.stringify({ type, payload })); }
+  async until(check, what) {
+    for (let i = 0; i < 200; i++) {
+      if (check(this)) return this;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error(`Timed out waiting for ${what}`);
+  }
+  get current() { return this.team.stories.find((s) => s.id === this.team.currentId); }
+}
+
+async function table(...names) {
+  const { id } = await newTeam();
+  const players = names.map((n) => new Player(id, n));
+  for (const p of players) await p.until(() => p.team?.members.length === names.length, 'everyone to join');
+  players[0].send('addStories', { titles: ['Login', 'Search'] });
+  for (const p of players) await p.until(() => p.team.stories.length === 2, 'stories');
+  return { id, players };
+}
+
+test('votes stay hidden until everyone has voted, then reveal and save', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  const storyId = ana.current.id;
+  ana.send('vote', { storyId, value: '13' });
+  await bo.until(() => bo.current.votes.length === 1, 'vote to register');
+  assert.equal(bo.current.votes[0].value, null);
+  assert.equal(bo.current.myVote, null);
+  assert.equal(ana.current.myVote, '13');
+  // The value must not be anywhere in the bytes Bo received, nor Ana's secret token.
+  assert.doesNotMatch(bo.raw.at(-1).replace(/"deck":\[[^\]]*\]/, ''), /"13"/);
+  assert.doesNotMatch(bo.raw.at(-1), /token-for/);
+
+  bo.send('vote', { storyId, value: '5' });
+  await ana.until(() => ana.current.revealed, 'auto reveal');
+  assert.deepEqual(ana.current.votes.map((v) => v.value).sort(), ['13', '5']);
+
+  bo.send('vote', { storyId, value: '13' });
+  await bo.until(() => bo.error, 'late vote to be refused');
+
+  ana.send('accept', { storyId, value: '8' });
+  bo.send('accept', { storyId, value: '8' }); // simultaneous second click
+  await bo.until(() => bo.current.title === 'Search', 'next story');
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(bo.team.stories[0].estimate, '8');
+  assert.equal(bo.team.stories[1].estimate, null);
+});
+
+test('observers cannot vote and do not hold up the reveal', async () => {
+  const { id, players: [ana, bo] } = await table('Ana', 'Bo');
+  const watcher = new Player(id, 'Wes', { spectator: true });
+  await watcher.until(() => watcher.team, 'join');
+  const storyId = watcher.current.id;
+  watcher.send('vote', { storyId, value: '5' });
+  await watcher.until(() => watcher.error, 'refusal');
+  ana.send('vote', { storyId, value: '3' });
+  bo.send('vote', { storyId, value: '3' });
+  await watcher.until(() => watcher.current.revealed, 'reveal');
+});
+
+test('a lone voter does not trigger the automatic reveal', async () => {
+  const { players: [ana] } = await table('Ana');
+  ana.send('vote', { storyId: ana.current.id, value: '3' });
+  await ana.until(() => ana.current.myVote === '3', 'vote');
+  assert.equal(ana.current.revealed, false);
+});
+
+test('teams are isolated from each other', async () => {
+  const { players: [ana] } = await table('Ana');
+  const other = await newTeam({ name: 'Beta', deck: 'tshirt' });
+  const zoe = new Player(other.id, 'Zoe');
+  await zoe.until(() => zoe.team, 'join');
+  assert.deepEqual(zoe.team.stories, []);
+  zoe.send('deleteStory', { storyId: ana.current.id });
+  await zoe.until(() => zoe.error, 'refusal');
+  assert.equal(ana.team.stories.length, 2);
+  assert.equal(ana.team.members.length, 1);
+});
+
+test('sprints hold stories, and deleting one returns them to the backlog', async () => {
+  const { players: [ana] } = await table('Ana');
+  ana.send('addSprint', { name: 'Sprint 1', goal: 'Ship', capacity: '20' });
+  await ana.until(() => ana.team.sprints.length === 1, 'sprint');
+  const [sprint] = ana.team.sprints;
+  assert.equal(sprint.capacity, 20);
+  const [first, second] = ana.team.stories;
+  ana.send('moveStory', { storyId: second.id, sprintId: sprint.id, beforeId: first.id });
+  await ana.until(() => ana.team.stories[0].id === second.id, 'reorder');
+  assert.equal(ana.team.stories[0].sprintId, sprint.id);
+  ana.send('deleteSprint', { sprintId: sprint.id });
+  await ana.until(() => !ana.team.sprints.length, 'delete');
+  assert.ok(ana.team.stories.every((s) => s.sprintId === null));
+});
+
+test('work survives everyone leaving, and a returning voter keeps their vote', async () => {
+  const { id, players: [ana] } = await table('Ana');
+  ana.send('vote', { storyId: ana.current.id, value: '8' });
+  await ana.until(() => ana.current.myVote === '8', 'vote');
+  ana.ws.close();
+  await ana.until(() => ana.closed, 'close');
+  const again = new Player(id, 'Ana B', { token: 'token-for-Ana-padded' });
+  await again.until(() => again.team, 'rejoin');
+  assert.equal(again.team.stories.length, 2);
+  assert.equal(again.current.myVote, '8');
+  assert.equal(again.current.votes[0].name, 'Ana B');
+});
+
+test('rejects bad input', async () => {
+  assert.equal((await newTeam({ name: '', deck: 'fibonacci' })).status, 400);
+  assert.equal((await newTeam({ name: 'X', deck: ['1'] })).status, 400);
+  assert.equal((await newTeam({ name: 'X', deck: 'constructor' })).status, 400);
+  assert.equal((await newTeam(null)).status, 400);
+
+  const { players: [ana] } = await table('Ana');
+  const story = ana.current;
+  for (const [type, payload] of [
+    ['editStory', { storyId: story.id, title: 'X', link: 'javascript:alert(1)', notes: '', estimate: null }],
+    ['vote', { storyId: story.id, value: '999' }],
+    ['accept', { storyId: story.id, value: '5' }],
+    ['constructor', {}],
+    ['addStories', { titles: [{}] }],
+  ]) {
+    ana.error = null;
+    ana.send(type, payload);
+    await ana.until(() => ana.error, `${type} to be refused`);
+    assert.doesNotMatch(ana.error, /went wrong/, type);
+  }
+  assert.equal(ana.current.title, 'Login');
+
+  const lost = new Player('AAAAAAAAAAAAAAAA', 'Lost');
+  await lost.until(() => lost.closed, 'close');
+  assert.equal(lost.closed, 4004);
+});
+
+test('the limit on new teams counts each visitor, and cannot be dodged with a fake address', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'poker-'));
+  const proxied = await startServer({ port: 0, dataDir: dir, clientIpHeader: 'X-Forwarded-For' });
+  const create = async (address) => (await fetch(`http://localhost:${proxied.port}/api/teams`, {
+    method: 'POST', headers: { 'x-forwarded-for': address }, body: '{"name":"T","deck":"powers"}',
+  })).status;
+  try {
+    for (let i = 0; i < 30; i++) assert.equal(await create(`fake-${i}, 1.1.1.1`), 201);
+    assert.equal(await create('another-fake, 1.1.1.1'), 429);
+    assert.equal(await create('2.2.2.2'), 201);
+  } finally {
+    await proxied.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('serves only public files', async () => {
+  assert.equal((await fetch(url('/t/whatever'))).status, 200);
+  for (const path of ['/%2e%2e/server.js', '/..%2fserver.js', '/..%5cserver.js', '/package.json', '/data/x.json']) {
+    assert.equal((await fetch(url(path))).status, 404, path);
+  }
+  assert.equal((await fetch(url('/%zz.js'))).status, 400);
+});

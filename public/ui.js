@@ -1,0 +1,75 @@
+import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
+
+export function Field({ label, hint, children }) {
+  return html`<label class="field"><span>${label}</span>${children}${hint && html`<small>${hint}</small>`}</label>`;
+}
+
+/** Modal dialog. With onSubmit it is a form; without, it only has a Close button. */
+export function Dialog({ title, submit, danger, onSubmit, onClose, children }) {
+  const ref = useRef();
+  useEffect(() => { ref.current.showModal(); }, []);
+  return html`
+    <dialog ref=${ref} onClose=${onClose} aria-label=${title}>
+      <form class="stack" onSubmit=${(e) => { e.preventDefault(); onSubmit?.(); ref.current.close(); }}>
+        <h2>${title}</h2>
+        ${children}
+        <div class="row end">
+          ${danger}
+          <button type="button" onClick=${() => ref.current.close()}>${onSubmit ? 'Cancel' : 'Close'}</button>
+          ${onSubmit && html`<button class="primary">${submit}</button>`}
+        </div>
+      </form>
+    </dialog>`;
+}
+
+/** Asks for a second click instead of opening another dialog. */
+export function DeleteButton({ label, onDelete }) {
+  const [armed, setArmed] = useState(false);
+  return html`<button type="button" class="danger push" onBlur=${() => setArmed(false)}
+    onClick=${() => (armed ? onDelete() : setArmed(true))}>${armed ? 'Click again to delete' : label}</button>`;
+}
+
+export function StoryDialog({ team, story, send, onClose }) {
+  const [title, setTitle] = useState(story.title);
+  const [link, setLink] = useState(story.link);
+  const [notes, setNotes] = useState(story.notes);
+  const [estimate, setEstimate] = useState(story.estimate ?? '');
+  const storyId = story.id;
+  return html`
+    <${Dialog} title="Edit story" submit="Save" onClose=${onClose}
+      onSubmit=${() => send('editStory', { storyId, title, link, notes, estimate: estimate || null })}
+      danger=${html`<${DeleteButton} label="Delete story" onDelete=${() => { send('deleteStory', { storyId }); onClose(); }} />`}>
+      <${Field} label="Title">
+        <input value=${title} onInput=${(e) => setTitle(e.target.value)} required maxlength="200" />
+      <//>
+      <${Field} label="Link to the ticket (optional)">
+        <input type="url" value=${link} onInput=${(e) => setLink(e.target.value)} maxlength="1000" placeholder="https://" />
+      <//>
+      <${Field} label="Notes (optional)">
+        <textarea rows="4" value=${notes} onInput=${(e) => setNotes(e.target.value)} maxlength="2000"></textarea>
+      <//>
+      <${Field} label="Estimate">
+        <select value=${estimate} onChange=${(e) => setEstimate(e.target.value)}>
+          <option value="">Not estimated</option>
+          ${team.deck.map((c) => html`<option value=${c}>${c}</option>`)}
+        </select>
+      <//>
+    <//>`;
+}
+
+/** One line adds one story, so a list can be pasted straight in. */
+export function AddStories({ send, sprintId = null }) {
+  const [value, setValue] = useState('');
+  const titles = value.split('\n').map((t) => t.trim()).filter(Boolean);
+  function add(event) {
+    event.preventDefault();
+    if (titles.length && send('addStories', { titles, sprintId })) setValue('');
+  }
+  return html`
+    <form class="add" onSubmit=${add}>
+      <${Field} label="Add stories" hint="One per line. You can paste a list.">
+        <textarea rows=${Math.min(6, Math.max(2, value.split('\n').length))} value=${value} onInput=${(e) => setValue(e.target.value)}></textarea>
+      <//>
+      <button disabled=${!titles.length}>${titles.length > 1 ? `Add ${titles.length} stories` : 'Add story'}</button>
+    </form>`;
+}
