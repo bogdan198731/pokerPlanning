@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECKS, summarise, sumPoints } from '../public/shared.js';
+import { DECKS, groupBySprint, summarise, sumPoints } from '../public/shared.js';
 
 const votes = (...values) => values.map((value, i) => ({ id: String(i), name: `P${i}`, value }));
 const fib = DECKS.fibonacci.cards;
@@ -33,4 +33,10 @@ test('handles a round with only special cards', () => {
 
 test('sums only numeric estimates', () => {
   assert.equal(sumPoints([{ estimate: '0.5' }, { estimate: null }, { estimate: '3' }, { estimate: 'XL' }]), 3.5);
+});
+
+test('groups stories by sprint, with the backlog last', () => {
+  const stories = [['a', 's2'], ['b', null], ['c', 's1'], ['d', 's2']].map(([id, sprintId]) => ({ id, sprintId }));
+  const rows = groupBySprint(stories, [{ id: 's1', name: 'One' }, { id: 's2', name: 'Two' }]);
+  assert.deepEqual(rows.map((r) => `${r.sprint}:${r.story.id}`), ['One:c', 'Two:a', 'Two:d', 'Backlog:b']);
 });

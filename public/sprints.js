@@ -1,5 +1,5 @@
 import { html, useState } from './vendor/htm-preact.js';
-import { deckIsNumeric, sumPoints } from './shared.js';
+import { deckIsNumeric, groupBySprint, sumPoints } from './shared.js';
 import { AddStories, DeleteButton, Dialog, Field, StoryDialog } from './ui.js';
 
 const count = (n, word, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`;
@@ -47,9 +47,8 @@ function exportCsv(team) {
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stop spreadsheets running it as a formula
     return `"${s.replaceAll('"', '""')}"`;
   };
-  const sprintName = (id) => team.sprints.find((s) => s.id === id)?.name ?? 'Backlog';
   const rows = [['Sprint', 'Story', 'Estimate', 'Link', 'Notes'],
-    ...team.stories.map((s) => [sprintName(s.sprintId), s.title, s.estimate, s.link, s.notes])];
+    ...groupBySprint(team.stories, team.sprints).map(({ sprint, story: s }) => [sprint, s.title, s.estimate, s.link, s.notes])];
   const csv = `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));

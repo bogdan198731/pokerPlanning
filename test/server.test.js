@@ -99,6 +99,21 @@ test('observers cannot vote and do not hold up the reveal', async () => {
   await watcher.until(() => watcher.current.revealed, 'reveal');
 });
 
+test('a saved round is marked as settled until the team votes again', async () => {
+  const { players: [ana] } = await table('Ana');
+  const storyId = ana.current.id;
+  const story = () => ana.team.stories.find((s) => s.id === storyId);
+  ana.send('vote', { storyId, value: '3' });
+  ana.send('reveal', { storyId });
+  await ana.until(() => story().revealed, 'reveal');
+  assert.equal(story().saved, false);
+  ana.send('accept', { storyId, value: '3' });
+  await ana.until(() => story().saved, 'saved');
+  ana.send('revote', { storyId });
+  await ana.until(() => !story().saved && !story().revealed, 'new round');
+  assert.equal(story().estimate, '3');
+});
+
 test('a lone voter does not trigger the automatic reveal', async () => {
   const { players: [ana] } = await table('Ana');
   ana.send('vote', { storyId: ana.current.id, value: '3' });

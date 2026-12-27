@@ -53,16 +53,19 @@ function Results({ team, story, summary, send }) {
   const choice = picked ?? summary.suggestion ?? '';
   const outliers = listNames.format(summary.outliers.flatMap((value) =>
     story.votes.filter((v) => v.value === value).map((v) => `${v.name} (${value})`)));
+  const unsure = story.votes.filter((v) => v.value === UNSURE).map((v) => v.name);
+  const allDone = story.saved && team.stories.every((s) => s.estimate !== null);
   const most = Math.max(...summary.distribution.map((d) => d.count));
-  let headline = 'Close enough to settle';
+  let headline = unsure.length ? 'Close, but not everyone is sure' : 'Close enough to settle';
   if (!summary.counted) headline = 'No estimates in this round';
   else if (summary.counted === 1) headline = 'Only one estimate';
-  else if (summary.consensus) headline = `Everyone agrees on ${summary.suggestion}`;
+  else if (summary.consensus) headline = unsure.length ? `Agreed on ${summary.suggestion}, but not everyone is sure` : `Everyone agrees on ${summary.suggestion}`;
   else if (summary.wide) headline = `From ${summary.low} to ${summary.high}: talk it through`;
   return html`
     <section class="results" aria-label="Results">
       <div class="results-text">
         <h3 role="status">${headline}</h3>
+        ${unsure.length > 0 && html`<p>First ask ${listNames.format(unsure)} what is unclear.</p>`}
         ${summary.wide && html`<p>Ask ${outliers} to explain, then vote again.</p>`}
         ${summary.average !== null && !summary.consensus && html`<p>Average ${summary.average}</p>`}
       </div>
@@ -70,6 +73,12 @@ function Results({ team, story, summary, send }) {
         <ul class="bars">${summary.distribution.map((d) => html`
           <li><b>${d.value}</b><i style=${{ width: `${(d.count / most) * 100}%` }}></i><span>${d.count}</span></li>`)}
         </ul>`}
+      ${allDone ? html`
+      <div class="row">
+        <b role="status">All stories are estimated</b>
+        <a class="button primary" href="#sprints">Plan sprints</a>
+        <button type="button" onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
+      </div>` : html`
       <form class="row" onSubmit=${(e) => { e.preventDefault(); if (choice) send('accept', { storyId: story.id, value: choice }); }}>
         <label class="inline">Estimate
           <select value=${choice} onChange=${(e) => setPicked(e.target.value)} required>
@@ -79,7 +88,7 @@ function Results({ team, story, summary, send }) {
         </label>
         <button class="primary">Save estimate</button>
         <button type="button" onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
-      </form>
+      </form>`}
     </section>`;
 }
 

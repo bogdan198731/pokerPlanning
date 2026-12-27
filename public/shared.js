@@ -21,6 +21,12 @@ export function sumPoints(stories) {
   return Math.round(total * 100) / 100;
 }
 
+/** Stories in board order, sprint by sprint, with the backlog last. */
+export function groupBySprint(stories, sprints) {
+  return [...sprints, { id: null, name: 'Backlog' }].flatMap((sprint) =>
+    stories.filter((s) => s.sprintId === sprint.id).map((story) => ({ sprint: sprint.name, story })));
+}
+
 /**
  * Summarise revealed votes.
  * votes: [{ id, name, value }], deck: ordered card values, low to high.
