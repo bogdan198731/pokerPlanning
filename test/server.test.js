@@ -160,6 +160,17 @@ test('an edit changes only the fields it names', async () => {
   assert.equal(ana.team.sprints[0].goal, 'G');
 });
 
+test('a full backlog can be pasted at once, and no more than that', async () => {
+  const { id } = await newTeam();
+  const ana = new Player(id, 'Ana');
+  await ana.until(() => ana.team, 'join');
+  ana.send('addStories', { titles: Array(500).fill('ă'.repeat(200)) });
+  await ana.until(() => ana.team.stories.length === 500, '500 stories');
+  ana.send('addStories', { titles: ['one more'] });
+  await ana.until(() => ana.error, 'refusal');
+  assert.equal(ana.closed, undefined);
+});
+
 test('a lone voter does not trigger the automatic reveal', async () => {
   const { players: [ana] } = await table('Ana');
   ana.send('vote', { storyId: ana.current.id, value: '3' });

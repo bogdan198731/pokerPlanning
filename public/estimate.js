@@ -20,7 +20,7 @@ function StoryList({ team, send }) {
     </li>`;
   return html`
     <aside class="stories" aria-label="Stories">
-      <${AddStories} send=${send} />
+      <${AddStories} team=${team} send=${send} />
       ${open.length > 0 && html`<h2>To estimate <small>${open.length}</small></h2><ul>${open.map(item)}</ul>`}
       ${done.length > 0 && html`<h2>Estimated <small>${done.length}</small></h2><ul>${done.map(item)}</ul>`}
     </aside>`;

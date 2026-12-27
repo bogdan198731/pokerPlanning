@@ -1,3 +1,4 @@
+import { LIMITS } from './shared.js';
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
 
 export function Field({ label, hint, children }) {
@@ -68,18 +69,25 @@ export function StoryDialog({ team, story, send, onClose }) {
 }
 
 /** One line adds one story, so a list can be pasted straight in. */
-export function AddStories({ send, sprintId = null }) {
+export function AddStories({ team, send, sprintId = null }) {
   const [value, setValue] = useState('');
   const titles = value.split('\n').map((t) => t.trim()).filter(Boolean);
+  // Checked here as well as on the server, so a refused list is never lost.
+  const tooLong = titles.find((t) => t.length > LIMITS.title);
+  const room = LIMITS.stories - team.stories.length;
+  let problem = '';
+  if (tooLong) problem = `Shorten "${tooLong.slice(0, 40)}…". It has ${tooLong.length} characters and the limit is ${LIMITS.title}.`;
+  else if (titles.length > room) problem = `This team has room for ${room} more stories, and the list has ${titles.length}.`;
   function add(event) {
     event.preventDefault();
-    if (titles.length && send('addStories', { titles, sprintId })) setValue('');
+    if (titles.length && !problem && send('addStories', { titles, sprintId })) setValue('');
   }
   return html`
     <form class="add" onSubmit=${add}>
       <${Field} label="Add stories" hint="One per line. You can paste a list.">
         <textarea rows=${Math.min(6, Math.max(2, value.split('\n').length))} value=${value} onInput=${(e) => setValue(e.target.value)}></textarea>
       <//>
-      <button disabled=${!titles.length}>${titles.length > 1 ? `Add ${titles.length} stories` : 'Add story'}</button>
+      ${problem && html`<p class="error" role="alert">${problem}</p>`}
+      <button disabled=${!titles.length || problem}>${titles.length > 1 ? `Add ${titles.length} stories` : 'Add story'}</button>
     </form>`;
 }

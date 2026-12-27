@@ -94,7 +94,8 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
 
   // ---- Live connections ----
 
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 128 * 1024 });
+  // Large enough for a full backlog pasted at once.
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 1024 * 1024 });
 
   /** Connected people, one entry each even with several tabs open. */
   const membersOf = (teamId) => {

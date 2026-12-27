@@ -133,7 +133,7 @@ export function SprintView({ team, send }) {
               ${stories.length
                 ? html`<ul>${stories.map((s) => storyCard(s, stories))}</ul>`
                 : html`<p class="muted empty">${sprint ? 'Drag stories here, or use Move on a story.' : 'No stories waiting.'}</p>`}
-              ${!sprint && html`<${AddStories} send=${send} />`}
+              ${!sprint && html`<${AddStories} team=${team} send=${send} />`}
             </section>`;
         })}
       </div>

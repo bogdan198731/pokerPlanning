@@ -7,6 +7,8 @@ export const DECKS = {
   tshirt: { label: 'T-shirt sizes', cards: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
 };
 
+export const LIMITS = { stories: 500, sprints: 50, deck: 20, title: 200 };
+
 // Cards every deck gets. They never count towards an estimate.
 export const UNSURE = '?';
 export const BREAK = '☕';
