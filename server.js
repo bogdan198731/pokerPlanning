@@ -5,7 +5,7 @@ import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Store } from './lib/store.js';
-import { UserError, applyAction, createTeam, text, viewFor } from './lib/team.js';
+import { UserError, applyAction, createTeam, revealIfComplete, text, viewFor } from './lib/team.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(ROOT, 'public');
@@ -97,12 +97,14 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
   // Large enough for a full backlog pasted at once.
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 1024 * 1024 });
 
-  /** Connected people, one entry each even with several tabs open. */
+  /** Connected people by name, one entry each even with several tabs open. */
   const membersOf = (teamId) => {
     const byId = new Map();
     for (const { member } of rooms.get(teamId) ?? []) byId.set(member.id, member);
-    return [...byId.values()];
+    return [...byId.values()].sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true }) || (a.id < b.id ? -1 : 1));
   };
+  const voterIdsOf = (teamId) => membersOf(teamId).filter((m) => !m.spectator).map((m) => m.id);
 
   const broadcast = (team) => {
     const members = membersOf(team.id);
@@ -124,6 +126,7 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
     const room = rooms.get(teamId) ?? new Set();
     if (!room.has(ws) && room.size >= MAX_CONNECTIONS_PER_TEAM) throw new UserError('This team is full right now.');
 
+    const wasVoting = ws.member?.spectator === false;
     rooms.set(teamId, room);
     room.add(ws);
     ws.teamId = teamId;
@@ -134,6 +137,10 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
       if (member.spectator) delete round.votes[id];
       else round.votes[id].name = member.name;
     }
+    // Switching to observing may leave nobody to wait for. Disconnecting does not count:
+    // that is often just a page reload.
+    const current = team.stories.find((s) => s.id === team.currentId);
+    if (member.spectator && wasVoting && current) revealIfComplete(team, current, voterIdsOf(teamId));
     store.save(teamId);
     broadcast(team);
   }
@@ -162,7 +169,7 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
         }
         if (!ws.teamId) throw new UserError('Join a team first.');
         const team = store.get(ws.teamId);
-        const voterIds = membersOf(ws.teamId).filter((m) => !m.spectator).map((m) => m.id);
+        const voterIds = voterIdsOf(ws.teamId);
         applyAction(team, msg?.type, msg?.payload, { member: ws.member, voterIds });
         store.save(team.id);
         broadcast(team);

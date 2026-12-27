@@ -171,6 +171,29 @@ test('a full backlog can be pasted at once, and no more than that', async () => 
   assert.equal(ana.closed, undefined);
 });
 
+test('players keep their seats when someone reconnects', async () => {
+  const { id, players: [cleo, ana] } = await table('Cleo', 'Ana');
+  const names = () => cleo.team.members.map((m) => m.name);
+  assert.deepEqual(names(), ['Ana', 'Cleo']);
+  ana.ws.close();
+  await cleo.until(() => names().length === 1, 'Ana to leave');
+  const back = new Player(id, 'Ana');
+  await cleo.until(() => names().length === 2, 'Ana to return');
+  assert.deepEqual(names(), ['Ana', 'Cleo']);
+  back.ws.close();
+});
+
+test('cards are revealed when the last person still choosing switches to observing', async () => {
+  const { id, players: [ana, bo, cy] } = await table('Ana', 'Bo', 'Cy');
+  const storyId = ana.current.id;
+  ana.send('vote', { storyId, value: '3' });
+  bo.send('vote', { storyId, value: '5' });
+  await ana.until(() => ana.current.votes.length === 2, 'two votes');
+  assert.equal(ana.current.revealed, false);
+  cy.ws.send(JSON.stringify({ type: 'join', teamId: id, name: 'Cy', spectator: true, token: 'token-for-Cy-padded' }));
+  await ana.until(() => ana.current.revealed, 'reveal');
+});
+
 test('a lone voter does not trigger the automatic reveal', async () => {
   const { players: [ana] } = await table('Ana');
   ana.send('vote', { storyId: ana.current.id, value: '3' });
