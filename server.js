@@ -117,12 +117,13 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
   };
 
   function join_(ws, { teamId, token, name, spectator }) {
-    const team = store.get(teamId);
-    if (!team) return ws.close(4004, 'Team not found');
     if (typeof token !== 'string' || token.length < 16 || token.length > 100) throw new UserError('Invalid session. Reload the page.');
     // Others see only this hash, so nobody can vote as someone else.
     const id = createHash('sha256').update(`${teamId}:${token}`).digest('base64url').slice(0, 16);
     const member = { id, name: text(name, 40, 'Your name'), spectator: Boolean(spectator) };
+    // Only now, so that a refused request never leaves a team loaded.
+    const team = store.get(teamId);
+    if (!team) return ws.close(4004, 'Team not found');
     const room = rooms.get(teamId) ?? new Set();
     if (!room.has(ws) && room.size >= MAX_CONNECTIONS_PER_TEAM) throw new UserError('This team is full right now.');
 
