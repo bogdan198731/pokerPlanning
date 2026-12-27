@@ -17,6 +17,9 @@ export const SPECIAL_CARDS = [UNSURE, BREAK];
 export const isNumeric = (v) => typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v));
 export const deckIsNumeric = (deck) => deck.every(isNumeric);
 
+/** Suggestions rely on low-to-high order, so sort numbers. Other decks keep the order given. */
+export const orderDeck = (deck) => (deckIsNumeric(deck) ? [...deck].sort((a, b) => Number(a) - Number(b)) : deck);
+
 /** Sum of numeric estimates, rounded to avoid floating point noise from half points. */
 export function sumPoints(stories) {
   const total = stories.reduce((n, s) => n + (isNumeric(s.estimate) ? Number(s.estimate) : 0), 0);

@@ -2,7 +2,7 @@ import { html, render, useEffect, useRef, useState } from './vendor/htm-preact.j
 import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
 import { SprintView } from './sprints.js';
-import { DECKS } from './shared.js';
+import { DECKS, SPECIAL_CARDS, orderDeck } from './shared.js';
 import { Dialog, Field, blankField, changedFields } from './ui.js';
 
 function Home() {
@@ -13,7 +13,9 @@ function Home() {
   const [busy, setBusy] = useState(false);
   const recent = recentTeams.get();
   const customCards = custom.split(/[\s,]+/).filter(Boolean);
-  const preview = deck === 'custom' ? customCards : DECKS[deck].cards;
+  const preview = deck === 'custom'
+    ? orderDeck([...new Set(customCards)].filter((c) => !SPECIAL_CARDS.includes(c)))
+    : DECKS[deck].cards;
 
   async function create(event) {
     event.preventDefault();

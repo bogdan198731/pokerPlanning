@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECKS, groupBySprint, summarise, sumPoints } from '../public/shared.js';
+import { DECKS, groupBySprint, orderDeck, summarise, sumPoints } from '../public/shared.js';
 
 const votes = (...values) => values.map((value, i) => ({ id: String(i), name: `P${i}`, value }));
 const fib = DECKS.fibonacci.cards;
@@ -39,4 +39,9 @@ test('groups stories by sprint, with the backlog last', () => {
   const stories = [['a', 's2'], ['b', null], ['c', 's1'], ['d', 's2']].map(([id, sprintId]) => ({ id, sprintId }));
   const rows = groupBySprint(stories, [{ id: 's1', name: 'One' }, { id: 's2', name: 'Two' }]);
   assert.deepEqual(rows.map((r) => `${r.sprint}:${r.story.id}`), ['One:c', 'Two:a', 'Two:d', 'Backlog:b']);
+});
+
+test('numeric decks are sorted, other decks keep their order', () => {
+  assert.deepEqual(orderDeck(['10', '1', '0.5', '2']), ['0.5', '1', '2', '10']);
+  assert.deepEqual(orderDeck(['small', 'big']), ['small', 'big']);
 });
