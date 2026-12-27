@@ -53,7 +53,7 @@ Every push to the connected branch deploys again. The app is offline for a few s
 
 There are no accounts. Anyone with a team's link can vote, reveal and edit that team's board, and anyone who can open the site can create a team. To limit it to your company, put it behind your VPN or a sign-in proxy.
 
-To delete a team, stop the server and remove its file from `DATA_DIR`. The file name is the last part of the team's link.
+To delete a team, make sure nobody has its board open, then remove its file from `DATA_DIR`. The file name is the last part of the team's link, plus `.json`. The server can keep running; on Render, use the service's **Shell** page.
 
 ## Code
 
