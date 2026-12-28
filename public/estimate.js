@@ -1,5 +1,5 @@
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
-import { BREAK, SPECIAL_CARDS, UNSURE, nextUnestimated, storiesCsv, summarise } from './shared.js';
+import { BREAK, SPECIAL_CARDS, UNSURE, describeRemoval, nextUnestimated, storiesCsv, summarise } from './shared.js';
 import { Timer } from './timer.js';
 import { AddStories, Dialog, StoryDialog, cardClass } from './ui.js';
 
@@ -20,7 +20,7 @@ function ClearDialog({ team, send, onClose }) {
   return html`
     <${Dialog} title="Clear estimated stories" submit=${`Clear ${what}`} onClose=${onClose}
       onSubmit=${() => send('clearEstimated', { storyIds: ids })}>
-      <p>This removes ${what} with their estimates and notes, for the whole team. It can't be undone.</p>
+      <p>This removes ${what} with their estimates and notes, for the whole team. You can undo it for 10 minutes.</p>
       <p>To keep a copy, export first. <button type="button" class="quiet" onClick=${() => exportCsv(team)}>Export CSV</button></p>
     <//>`;
 }
@@ -44,6 +44,8 @@ function StoryList({ team, send, lookingAt, onLook }) {
   return html`
     <aside class="stories" aria-label="Stories">
       <${AddStories} team=${team} send=${send} />
+      ${team.removed && html`
+        <p class="removed">${describeRemoval(team.removed, team.me)}. <button class="quiet" onClick=${() => send('undoRemove', { removalId: team.removed.id })}>Undo</button></p>`}
       ${open.length > 0 && html`<h2>To estimate <small>${open.length}</small></h2><ul>${open.map(item)}</ul>`}
       ${done.length > 0 && html`<h2>Estimated <small>${done.length}</small></h2><ul>${done.map(item)}</ul>`}
       ${done.length > 0 && html`
@@ -55,28 +57,47 @@ function StoryList({ team, send, lookingAt, onLook }) {
     ${clearing && html`<${ClearDialog} ...${{ team, send }} onClose=${() => setClearing(false)} />`}`;
 }
 
+/** For someone who walked away, or who also joined from a second device. */
+function WaitDialog({ person, send, onClose }) {
+  const { id, name, away } = person;
+  return html`
+    <${Dialog} title=${away ? `Wait for ${name} again?` : `Don't wait for ${name}?`} submit=${away ? 'Wait' : "Don't wait"} onClose=${onClose}
+      onSubmit=${() => send('waitFor', { memberId: id, wait: away })}>
+      <p>${away
+        ? `The cards will then be revealed only once ${name} has voted too.`
+        : `The cards will be revealed without ${name}, in later rounds too. Voting brings ${name} back in.`}</p>
+    <//>`;
+}
+
 /** With past, only the people who voted, as a record of a finished round. */
-function Players({ team, story, summary, past = false }) {
+function Players({ team, story, summary, send, past = false }) {
+  const [asking, setAsking] = useState(null);
   const votes = new Map(story.votes.map((v) => [v.id, v]));
   const voters = team.members.filter((m) => (past ? votes.has(m.id) : !m.spectator));
   // Someone who voted and then left still has a card on the table.
   const gone = story.votes.filter((v) => !voters.some((m) => m.id === v.id));
   const observers = past ? [] : team.members.filter((m) => m.spectator);
-  const player = ({ id, name }, away) => {
+  const player = ({ id, name, away: skipped }, away) => {
     const vote = votes.get(id);
     const outlier = Boolean(vote) && summary?.outliers.includes(vote.value);
     const state = !vote ? 'empty' : story.revealed ? 'face' : 'back';
     const label = !vote ? (story.revealed ? 'did not vote' : 'choosing') : story.revealed ? `voted ${CARD_NAMES[vote.value] ?? vote.value}` : 'has voted';
+    const card = html`<span class=${`${state === 'face' ? cardClass(vote.value) : 'card'} ${state} ${outlier ? 'outlier' : ''}`} role="img" aria-label=${label}>${state === 'face' ? vote.value : ''}</span>`;
+    const absent = skipped && !vote;
+    const hint = absent ? `Wait for ${name} again` : `Don't wait for ${name}`;
+    const canSkip = !vote && !story.revealed && !past && id !== team.me;
     return html`
-      <li key=${id} class=${away ? 'away' : ''}>
-        <span class=${`${state === 'face' ? cardClass(vote.value) : 'card'} ${state} ${outlier ? 'outlier' : ''}`} role="img" aria-label=${label}>${state === 'face' ? vote.value : ''}</span>
-        <span class="player-name">${name}${id === team.me ? ' (you)' : ''}</span>
+      <li key=${id} class=${away || absent ? 'away' : ''}>
+        ${canSkip ? html`<button class="seat" title=${hint} aria-label=${`${name}, ${label}. ${hint}`} onClick=${() => setAsking({ id, name, away: skipped })}>${card}</button>` : card}
+        <span class="player-name">${name}${id === team.me ? ' (you)' : ''}${absent ? ' (away)' : ''}</span>
+        ${story.before[id] && html`<small class="before">was ${story.before[id]}</small>`}
       </li>`;
   };
   return html`
     <ul class="players">${voters.map((m) => player(m, false))}${gone.map((v) => player(v, !past))}</ul>
     ${voters.length + gone.length === 0 && html`<p>Everyone here is observing. Someone needs to vote.</p>`}
-    ${observers.length > 0 && html`<p class="observers">Observing: ${observers.map((m) => m.name).join(', ')}</p>`}`;
+    ${observers.length > 0 && html`<p class="observers">Observing: ${observers.map((m) => m.name).join(', ')}</p>`}
+    ${asking && html`<${WaitDialog} person=${asking} send=${send} onClose=${() => setAsking(null)} />`}`;
 }
 
 /** The last story is saved, so there is nothing left to move on to. */
@@ -181,14 +202,16 @@ export function EstimateView({ team, send }) {
   let call = '';
   if (looking && teamStory.revealed) call = teamStory.saved ? '' : 'The cards are revealed.';
   else if (looking && !spectator && teamStory.myVote === null) {
-    const others = voters.filter((m) => m.id !== team.me);
+    const others = voters.filter((m) => m.id !== team.me && !m.away);
     const waiting = others.length > 0 && others.every((m) => teamStory.votes.some((v) => v.id === m.id));
     call = waiting ? 'The team is waiting for your vote.' : "You haven't voted yet.";
   }
-  const voted = voters.filter((m) => story?.votes.some((v) => v.id === m.id)).length;
+  // Someone the team does not wait for only counts once they vote, which also ends the skipping.
+  const awaited = voters.filter((m) => !m.away);
+  const voted = awaited.filter((m) => story?.votes.some((v) => v.id === m.id)).length;
 
   // Someone leaving does not reveal the cards, as that is often just a reload. So say what to do.
-  const allVoted = voted === voters.length && story?.votes.length > 1;
+  const allVoted = voted === awaited.length && story?.votes.length > 1;
 
   // Revealing or moving on removes the button that was just used. Without this, someone on a
   // keyboard would have to start again from the top of the page.
@@ -236,10 +259,10 @@ export function EstimateView({ team, send }) {
             <section class="felt" aria-label="How the team voted"><${Players} past ...${{ team, story }} /></section>`}
           ${!looking && html`
           <div class="felt">
-            <${Players} team=${team} story=${story} summary=${summary} />
+            <${Players} key=${story.id} ...${{ team, story, summary, send }} />
             ${!story.revealed && html`
               <div class="row reveal">
-                <span role="status">${allVoted ? 'Everyone here has voted' : `${voted} of ${voters.length} voted`}</span>
+                <span role="status">${allVoted ? 'Everyone here has voted' : `${voted} of ${awaited.length} voted`}</span>
                 <button class=${`on-felt ${allVoted ? '' : 'waiting'}`} disabled=${!story.votes.length} onClick=${() => send('reveal', { storyId: story.id })}>Reveal cards</button>
               </div>`}
           </div>

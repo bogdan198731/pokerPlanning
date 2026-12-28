@@ -127,6 +127,11 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .players li { width: 92px; display: grid; justify-items: center; align-content: start; gap: 8px; }
 .player-name { font-size: .9375rem; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
 .away .player-name { opacity: .75; font-style: italic; }
+.before { color: #c6cfe8; margin-top: -4px; }
+.seat { min-height: 0; padding: 0; border: 0; border-radius: 8px; background: none; }
+.seat:hover:not(:disabled) { background: #ffffff1f; }
+.seat:focus-visible { outline-color: #fff; }
+.felt > p { text-align: center; }
 .observers { text-align: center; color: #c6cfe8; font-size: .9375rem; }
 .reveal { justify-content: center; }
 .on-felt { background: #fff; color: #18213d; border-color: #fff; }
@@ -163,6 +168,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .story-link[aria-current] .chip { background: var(--panel); }
 .add { display: grid; gap: 8px; }
 .add button { justify-self: start; }
+.removed { margin-top: 16px; padding: 8px 12px; border-radius: 7px; background: var(--tint); overflow-wrap: anywhere; }
 .skipped { color: var(--muted); overflow-wrap: anywhere; }
 .list-actions { margin: 24px 8px 0; }
 
@@ -171,6 +177,7 @@ dialog::backdrop { background: #0c1226a6; }
 dialog h2 { font-size: 1.375rem; }
 /* At the top, because the voting cards are at the bottom. */
 .toast-area { position: fixed; inset: 12px 16px auto; display: grid; justify-items: center; pointer-events: none; z-index: 5; }
+.toast button { margin-inline-start: 10px; min-height: 32px; padding: 2px 12px; background: var(--page); color: var(--ink); pointer-events: auto; }
 .toast { overflow-wrap: anywhere; background: var(--ink); color: var(--page); padding: 10px 18px; border-radius: 8px; font-weight: 600; }
 
 @media (max-width: 860px) {

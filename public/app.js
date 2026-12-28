@@ -1,7 +1,7 @@
 import { html, render, useEffect, useRef, useState } from './vendor/htm-preact.js';
 import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
-import { DECKS, SPECIAL_CARDS, justSaved, orderDeck, parseCards, shorten } from './shared.js';
+import { DECKS, SPECIAL_CARDS, describeRemoval, justSaved, orderDeck, parseCards, shorten } from './shared.js';
 import { useTimeUp } from './timer.js';
 import { Dialog, Field, blankField, cardClass, changedFields } from './ui.js';
 
@@ -197,6 +197,13 @@ function Team({ teamId }) {
         // Saving moves everyone on to the next story, so say what was saved.
         const story = latestTeam.current && justSaved(latestTeam.current.stories, next.stories);
         if (story) setToast({ message: `"${shorten(story.title)}" saved as ${story.estimate}` });
+        const before = latestTeam.current;
+        if (before && next.removed && next.removed.id !== before.removed?.id) {
+          setToast({ message: describeRemoval(next.removed, next.me), undo: next.removed.id });
+        } else {
+          // Already undone, perhaps by someone else.
+          setToast((shown) => (shown?.undo && shown.undo !== next.removed?.id ? null : shown));
+        }
         latestTeam.current = next;
         setTeam(next);
       },
@@ -217,7 +224,7 @@ function Team({ teamId }) {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(null), 5000);
+    const timer = setTimeout(() => setToast(null), toast.undo ? 12000 : 5000);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -270,7 +277,9 @@ function Team({ teamId }) {
     <${EstimateView} ...${props} />
     ${dialog === 'settings' && html`<${SettingsDialog} ...${props} me=${me} onProfile=${updateProfile} onClose=${() => setDialog(null)} />`}
     ${dialog === 'invite' && html`<${InviteDialog} onClose=${() => setDialog(null)} />`}
-    <div class="toast-area" role="alert">${toast && html`<p class="toast">${toast.message}</p>`}</div>`;
+    <div class="toast-area" role="alert">${toast && html`
+      <p class="toast">${toast.message}${toast.undo && html`
+        <button onClick=${() => { if (send('undoRemove', { removalId: toast.undo })) setToast(null); }}>Undo</button>`}</p>`}</div>`;
 }
 
 const match = location.pathname.match(/^\/t\/([^/]+)/);

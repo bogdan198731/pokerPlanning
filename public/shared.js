@@ -112,6 +112,12 @@ export function splitDuplicates(lines, stories) {
   return { fresh, repeated };
 }
 
+/** Tells what was deleted or cleared, and by whom. removed: as the server sends it. */
+export function describeRemoval({ by, titles }, me) {
+  const who = by.id === me ? 'You' : by.name;
+  return titles.length === 1 ? `${who} deleted "${shorten(titles[0])}"` : `${who} removed ${titles.length} stories`;
+}
+
 export const shorten = (title) => (title.length > 60 ? `${title.slice(0, 59).trimEnd()}…` : title);
 
 /** The story whose estimate was saved between two updates, or null if that is not exactly one. */

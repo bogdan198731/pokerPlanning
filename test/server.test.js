@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import WebSocket from 'ws';
+import { applyAction, createTeam, viewFor } from '../lib/team.js';
 import { startServer } from '../server.js';
 
 let app;
@@ -165,6 +166,102 @@ test('an invite link shows only the name of its team before joining', async () =
   await fetch(url(`/api/teams/${id}`));
   ana.send('addStories', { titles: ['Search'] });
   await ana.until(() => ana.team.stories.length === 2, 'both stories');
+});
+
+test('a deleted story can be brought back, with its votes and place in the list', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  const [login, search] = ana.team.stories.map((s) => s.id);
+  ana.send('editStory', { storyId: login, notes: 'Ask Legal' });
+  ana.send('vote', { storyId: login, value: '5' });
+  await bo.until(() => bo.current.votes.length === 1, 'vote');
+  bo.send('deleteStory', { storyId: login });
+  await ana.until(() => ana.team.removed, 'delete');
+  assert.deepEqual([ana.team.removed.by.name, ana.team.removed.titles], ['Bo', ['Login']]);
+  assert.equal(ana.team.currentId, search);
+  const removalId = ana.team.removed.id;
+  ana.send('undoRemove', { removalId });
+  await bo.until(() => bo.team.stories.length === 2, 'undo');
+  assert.deepEqual(bo.team.stories.map((s) => s.title), ['Login', 'Search']);
+  assert.equal(bo.current.title, 'Login');
+  assert.equal(bo.current.notes, 'Ask Legal');
+  assert.equal(bo.current.votes.length, 1);
+  assert.equal(bo.team.removed, null);
+  ana.send('undoRemove', { removalId }); // a second click, or a second person
+  await ana.until(() => ana.error, 'refusal');
+  assert.equal(ana.team.stories.length, 2);
+
+  // The team is not pulled out of a vote it has started since.
+  bo.send('deleteStory', { storyId: login });
+  bo.send('vote', { storyId: search, value: '3' });
+  await ana.until(() => ana.current.votes.length === 1 && ana.team.removed, 'a new vote');
+  ana.send('undoRemove', { removalId: ana.team.removed.id });
+  await bo.until(() => bo.team.stories.length === 2, 'second undo');
+  assert.equal(bo.team.currentId, search);
+});
+
+test('cleared stories can be brought back in their old places', async () => {
+  const { players: [ana] } = await table('Ana');
+  ana.send('addStories', { titles: ['Export', 'Import'] });
+  await ana.until(() => ana.team.stories.length === 4, 'stories');
+  const ids = ana.team.stories.map((s) => s.id);
+  for (const storyId of [ids[1], ids[3]]) ana.send('editStory', { storyId, estimate: '5' });
+  ana.send('clearEstimated', { storyIds: ids });
+  await ana.until(() => ana.team.stories.length === 2, 'clearing');
+  ana.send('undoRemove', { removalId: ana.team.removed.id });
+  await ana.until(() => ana.team.stories.length === 4, 'undo');
+  assert.deepEqual(ana.team.stories.map((s) => s.id), ids);
+});
+
+test('a deleted story can be brought back for ten minutes, then it is gone', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const team = createTeam({ name: 'Team', deck: 'fibonacci' });
+  const ctx = { member: { id: 'ana', name: 'Ana' }, voterIds: ['ana'] };
+  applyAction(team, 'addStories', { titles: ['Login', 'Search'] }, ctx);
+  const removalId = () => viewFor(team, [ctx.member], 'ana').removed?.id;
+  applyAction(team, 'deleteStory', { storyId: team.stories[0].id }, ctx);
+  const id = removalId();
+  t.mock.timers.tick(9 * 60_000);
+  assert.equal(removalId(), id);
+  t.mock.timers.tick(61_000);
+  assert.equal(removalId(), undefined);
+  assert.throws(() => applyAction(team, 'undoRemove', { removalId: id }, ctx), /no longer be undone/);
+  assert.equal(team.removed, null);
+  assert.equal(team.stories.length, 1);
+});
+
+test('the reveal does not wait for someone marked as away, until they vote', async () => {
+  const { players: [ana, bo, cy] } = await table('Ana', 'Bo', 'Cy');
+  const [first, second] = ana.team.stories.map((s) => s.id);
+  const isAway = () => ana.team.members.find((m) => m.name === 'Cy').away;
+  ana.send('vote', { storyId: first, value: '3' });
+  bo.send('vote', { storyId: first, value: '3' });
+  await ana.until(() => ana.current.votes.length === 2, 'two votes');
+  assert.equal(ana.current.revealed, false);
+  ana.send('waitFor', { memberId: cy.team.me, wait: false });
+  await ana.until(() => ana.current.revealed, 'the reveal');
+  assert.equal(isAway(), true);
+
+  ana.send('accept', { storyId: first, value: '3', was: null });
+  await cy.until(() => cy.team.currentId === second, 'the next story');
+  cy.send('vote', { storyId: second, value: '8' });
+  await ana.until(() => !isAway(), 'Cy to be back');
+  assert.equal(ana.current.revealed, false);
+});
+
+test('the last round shows next to the new cards, but not before they are revealed', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  const storyId = ana.current.id;
+  ana.send('vote', { storyId, value: '3' });
+  bo.send('vote', { storyId, value: '13' });
+  await ana.until(() => ana.current.revealed, 'first reveal');
+  assert.deepEqual(ana.current.before, {});
+  ana.send('revote', { storyId });
+  await ana.until(() => !ana.current.revealed, 'second round');
+  assert.deepEqual(ana.current.before, {});
+  ana.send('vote', { storyId, value: '5' });
+  bo.send('vote', { storyId, value: '5' });
+  await ana.until(() => ana.current.revealed, 'second reveal');
+  assert.deepEqual(ana.current.before, { [ana.team.me]: '3', [bo.team.me]: '13' });
 });
 
 test('the discussion timer is shared, can be extended, and clears when the team moves on', async () => {
