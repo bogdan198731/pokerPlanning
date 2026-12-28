@@ -170,6 +170,19 @@ test('adding stories does not pull the team out of a new vote on an estimated st
   assert.equal(ana.team.timer, null);
 });
 
+test('turning on automatic reveal shows the cards if everyone has already voted', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  ana.send('settings', { autoReveal: false });
+  await bo.until(() => bo.team.autoReveal === false, 'setting');
+  const storyId = ana.current.id;
+  ana.send('vote', { storyId, value: '3' });
+  bo.send('vote', { storyId, value: '5' });
+  await ana.until(() => ana.current.votes.length === 2, 'both votes');
+  assert.equal(ana.current.revealed, false);
+  ana.send('settings', { autoReveal: true });
+  await bo.until(() => bo.current.revealed, 'reveal');
+});
+
 test('an edit changes only the fields it names', async () => {
   const { players: [ana] } = await table('Ana');
   const storyId = ana.current.id;
