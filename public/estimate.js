@@ -52,12 +52,13 @@ function StoryList({ team, send, lookingAt, onLook }) {
     ${clearing && html`<${ClearDialog} ...${{ team, send }} onClose=${() => setClearing(false)} />`}`;
 }
 
-function Players({ team, story, summary }) {
+/** With past, only the people who voted, as a record of a finished round. */
+function Players({ team, story, summary, past = false }) {
   const votes = new Map(story.votes.map((v) => [v.id, v]));
-  const voters = team.members.filter((m) => !m.spectator);
+  const voters = team.members.filter((m) => (past ? votes.has(m.id) : !m.spectator));
   // Someone who voted and then left still has a card on the table.
   const gone = story.votes.filter((v) => !voters.some((m) => m.id === v.id));
-  const observers = team.members.filter((m) => m.spectator);
+  const observers = past ? [] : team.members.filter((m) => m.spectator);
   const player = ({ id, name }, away) => {
     const vote = votes.get(id);
     const outlier = Boolean(vote) && summary?.outliers.includes(vote.value);
@@ -70,7 +71,7 @@ function Players({ team, story, summary }) {
       </li>`;
   };
   return html`
-    <ul class="players">${voters.map((m) => player(m, false))}${gone.map((v) => player(v, true))}</ul>
+    <ul class="players">${voters.map((m) => player(m, false))}${gone.map((v) => player(v, !past))}</ul>
     ${voters.length + gone.length === 0 && html`<p>Everyone here is observing. Someone needs to vote.</p>`}
     ${observers.length > 0 && html`<p class="observers">Observing: ${observers.map((m) => m.name).join(', ')}</p>`}`;
 }
@@ -148,6 +149,14 @@ export function EstimateView({ team, send }) {
   const voters = team.members.filter((m) => !m.spectator);
   const spectator = !voters.some((m) => m.id === team.me);
   const summary = story?.revealed ? summarise(story.votes, team.deck) : null;
+  // What the team needs from someone who is reading another story.
+  let call = '';
+  if (looking && teamStory.revealed) call = teamStory.saved ? '' : 'The cards are revealed.';
+  else if (looking && !spectator && teamStory.myVote === null) {
+    const others = voters.filter((m) => m.id !== team.me);
+    const waiting = others.length > 0 && others.every((m) => teamStory.votes.some((v) => v.id === m.id));
+    call = waiting ? 'The team is waiting for your vote.' : "You haven't voted yet.";
+  }
   const voted = voters.filter((m) => story?.votes.some((v) => v.id === m.id)).length;
 
   // Revealing or moving on removes the button that was just used. Without this, someone on a
@@ -173,10 +182,10 @@ export function EstimateView({ team, send }) {
           <p class="muted">Here now: ${team.members.map((m) => m.name).join(', ')}</p></div>` : html`
           ${looking && html`
             <div class="looking-bar row" role="status">
-              <span>Only you are looking at this story. The team is on <b>${teamStory.title}</b>.</span>
+              <span>Only you are looking at this story. The team is on <b>${teamStory.title}</b>.${call && html` <strong>${call}</strong>`}</span>
               <div class="row">
-                <button class="primary" onClick=${() => send('select', { storyId: story.id })}>Move the team here</button>
-                <button onClick=${() => setLookingId(null)}>Back to the team</button>
+                <button class=${call ? '' : 'primary'} onClick=${() => send('select', { storyId: story.id })}>Move the team here</button>
+                <button class=${call ? 'primary' : ''} onClick=${() => setLookingId(null)}>Back to the team</button>
               </div>
             </div>`}
           <div class="story-head">
@@ -189,6 +198,8 @@ export function EstimateView({ team, send }) {
             </div>
             ${story.notes && html`<p class="notes">${story.notes}</p>`}
           </div>
+          ${looking && story.revealed && html`
+            <section class="felt" aria-label="How the team voted"><${Players} past ...${{ team, story }} /></section>`}
           ${!looking && html`
           <div class="felt">
             <${Players} team=${team} story=${story} summary=${summary} />

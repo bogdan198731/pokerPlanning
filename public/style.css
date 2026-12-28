@@ -134,7 +134,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .on-felt:focus-visible { outline-color: #fff; }
 .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding-top: 12px; }
 .hand .card { transition: transform .15s; }
-.hand .card:hover:not(:disabled) { background: var(--face); transform: translateY(-6px); }
+.hand .card:hover:not(:disabled, [aria-pressed=true]) { background: var(--face); transform: translateY(-6px); }
 .hand .card[aria-pressed=true] { background: #23439b; border-color: #23439b; color: #fff; transform: translateY(-12px); }
 .hand-note { text-align: center; color: var(--muted); }
 .results { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; }

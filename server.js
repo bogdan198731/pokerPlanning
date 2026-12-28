@@ -5,7 +5,7 @@ import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Store } from './lib/store.js';
-import { UserError, applyAction, createTeam, revealIfComplete, text, viewFor } from './lib/team.js';
+import { UserError, applyAction, createTeam, nameAtTable, revealIfComplete, text, viewFor } from './lib/team.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(ROOT, 'public');
@@ -128,6 +128,13 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
     const room = rooms.get(teamId) ?? new Set();
     if (!room.has(ws) && room.size >= MAX_CONNECTIONS_PER_TEAM) throw new UserError('This team is full right now.');
 
+    const current = team.stories.find((s) => s.id === team.currentId);
+    const taken = [
+      ...[...room].map((other) => other.member),
+      ...Object.entries(current?.round.votes ?? {}).map(([voter, vote]) => ({ id: voter, name: vote.name })),
+    ].filter((other) => other.id !== id).map((other) => other.name);
+    member.name = nameAtTable(team, id, member.name, taken);
+
     const wasVoting = ws.member?.spectator === false;
     rooms.set(teamId, room);
     room.add(ws);
@@ -141,7 +148,6 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
     }
     // Switching to observing may leave nobody to wait for. Disconnecting does not count:
     // that is often just a page reload.
-    const current = team.stories.find((s) => s.id === team.currentId);
     if (member.spectator && wasVoting && current) revealIfComplete(team, current, voterIdsOf(teamId));
     store.save(teamId);
     broadcast(team);

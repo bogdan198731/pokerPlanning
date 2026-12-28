@@ -248,6 +248,35 @@ test('a link pasted with a story goes into its link field', async () => {
   assert.deepEqual([title, link], ['PAY-1 Refund', 'https://tracker.example.com/PAY-1']);
 });
 
+test('people with the same name can be told apart, also after everyone reconnects', async () => {
+  const { id } = await newTeam();
+  const join = (n, name = 'Ana') => new Player(id, name, { token: `token-number-${n}-padded` });
+  const first = join(1);
+  await first.until(() => first.team, 'first');
+  const second = join(2, 'ana');
+  const names = (p) => p.team.members.map((m) => m.name).sort();
+  const mine = (p) => p.team.members.find((m) => m.id === p.team.me).name;
+  await first.until(() => first.team.members.length === 2, 'second');
+  assert.deepEqual(names(first), ['Ana', 'ana (2)']);
+  first.send('addStories', { titles: ['Login'] });
+  await second.until(() => second.current, 'story');
+  second.send('vote', { storyId: second.current.id, value: '3' });
+  await first.until(() => first.current.votes.length === 1, 'vote');
+  assert.equal(first.current.votes[0].name, 'ana (2)');
+
+  first.ws.close();
+  second.ws.close();
+  await second.until(() => first.closed && second.closed, 'both to leave');
+  const secondBack = join(2, 'ana');
+  await secondBack.until(() => secondBack.team, 'second to return first');
+  const firstBack = join(1);
+  await firstBack.until(() => firstBack.team, 'first to return');
+  assert.deepEqual([mine(firstBack), mine(secondBack)], ['Ana', 'ana (2)']);
+
+  secondBack.ws.send(JSON.stringify({ type: 'join', teamId: id, name: 'Ana Pop', token: 'token-number-2-padded' }));
+  await firstBack.until(() => names(firstBack).includes('Ana Pop'), 'a new name without a number');
+});
+
 test('an edit changes only the fields it names', async () => {
   const { players: [ana] } = await table('Ana');
   const storyId = ana.current.id;
