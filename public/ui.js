@@ -1,4 +1,4 @@
-import { LIMITS } from './shared.js';
+import { LIMITS, splitLink } from './shared.js';
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
 
 /** Custom cards can hold up to five characters, which need smaller, narrower text. */
@@ -103,7 +103,7 @@ export function AddStories({ team, send }) {
   const [value, setValue] = useState('');
   const titles = value.split('\n').map((t) => t.trim()).filter(Boolean);
   // Checked here as well as on the server, so a refused list is never lost.
-  const tooLong = titles.find((t) => t.length > LIMITS.title);
+  const tooLong = titles.map((t) => splitLink(t).title).find((t) => t.length > LIMITS.title);
   const room = LIMITS.stories - team.stories.length;
   let problem = '';
   if (tooLong) problem = `Shorten "${tooLong.slice(0, 40)}…". It has ${tooLong.length} characters and the limit is ${LIMITS.title}.`;
@@ -114,7 +114,7 @@ export function AddStories({ team, send }) {
   }
   return html`
     <form class="add" onSubmit=${add}>
-      <${Field} label="Add stories" hint="One per line. You can paste a list.">
+      <${Field} label="Add stories" hint="One per line. A link at the start or end becomes the ticket link.">
         <textarea rows=${Math.min(6, Math.max(2, value.split('\n').length))} value=${value} onInput=${(e) => setValue(e.target.value)}></textarea>
       <//>
       ${problem && html`<p class="error" role="alert">${problem}</p>`}

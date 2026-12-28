@@ -118,7 +118,9 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .timer { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .timer select { width: auto; }
 .clock { min-width: 3.2ch; font-size: 1.75rem; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; margin-inline-end: 6px; }
-.timer.up .clock { color: var(--red); font-size: 1.375rem; }
+/* The same width before and after time runs out, so nothing moves under someone's finger. */
+.timer.active { min-width: 232px; justify-content: flex-end; }
+.timer.up .clock { color: var(--red); font-size: 1.125rem; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70ch; }
 .felt { background: var(--felt); color: #fff; border-radius: 18px; padding: 32px 24px 24px; display: grid; gap: 28px; flex: 1; align-content: center; }
 .players { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 20px; }
@@ -153,6 +155,9 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .story-link span { overflow-wrap: anywhere; min-width: 0; }
 .story-link small { white-space: nowrap; }
 .story-link[aria-current] { background: var(--tint); font-weight: 650; }
+.story-link.looking { outline: 2px solid var(--action); outline-offset: -2px; }
+.looking-bar { background: var(--tint); border-radius: var(--radius); padding: 12px 16px; justify-content: space-between; }
+.looking-bar span { flex: 1 1 260px; overflow-wrap: anywhere; }
 .story-link[aria-current] .chip { background: var(--panel); }
 .add { display: grid; gap: 8px; }
 .add button { justify-self: start; }

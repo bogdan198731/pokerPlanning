@@ -240,6 +240,14 @@ test('clearing removes only the estimated stories it names, and not one being vo
   assert.deepEqual(titles(), ['Search', 'Import']);
 });
 
+test('a link pasted with a story goes into its link field', async () => {
+  const { players: [ana] } = await table('Ana');
+  ana.send('addStories', { titles: ['PAY-1 Refund https://tracker.example.com/PAY-1'] });
+  await ana.until(() => ana.team.stories.length === 3, 'story');
+  const { title, link } = ana.team.stories[2];
+  assert.deepEqual([title, link], ['PAY-1 Refund', 'https://tracker.example.com/PAY-1']);
+});
+
 test('an edit changes only the fields it names', async () => {
   const { players: [ana] } = await table('Ana');
   const storyId = ana.current.id;

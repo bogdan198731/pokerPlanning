@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECKS, orderDeck, storiesCsv, summarise } from '../public/shared.js';
+import { DECKS, orderDeck, splitLink, storiesCsv, summarise } from '../public/shared.js';
 
 const votes = (...values) => values.map((value, i) => ({ id: String(i), name: `P${i}`, value }));
 const fib = DECKS.fibonacci.cards;
@@ -21,6 +21,24 @@ test('neighbouring cards are not a wide spread, and ties take the higher card', 
   const s = summarise(votes('5', '8'), fib);
   assert.equal(s.wide, false);
   assert.equal(s.suggestion, '8');
+});
+
+test('one card either side of the middle is close, two cards is not', () => {
+  const close = summarise(votes('2', '3', '3', '3', '3', '3', '5'), fib);
+  assert.deepEqual([close.wide, close.suggestion, close.outliers], [false, '3', []]);
+  assert.equal(summarise(votes('3', '3', '3', '8'), fib).wide, true);
+  assert.equal(summarise(votes('3', '13'), fib).wide, true);
+});
+
+test('a link at either end of a pasted line is taken out of the title', () => {
+  const link = 'https://tracker.example.com/PAY-1';
+  for (const line of [`PAY-1 Refund ${link}`, `PAY-1 Refund - ${link}`, `PAY-1 Refund (${link})`, `PAY-1 Refund\t<${link}>`, `${link} PAY-1 Refund`, `${link} | PAY-1 Refund`]) {
+    assert.deepEqual(splitLink(line), { title: 'PAY-1 Refund', link }, line);
+  }
+  assert.equal(splitLink('See https://en.wikipedia.org/wiki/Poker_(game)').link, 'https://en.wikipedia.org/wiki/Poker_(game)');
+  for (const line of ['PAY-1 Refund', link, `Block ${link} for guests`, 'Open javascript:alert(1)', 'Fix https://', 'Well-known bug -']) {
+    assert.deepEqual(splitLink(line), { title: line, link: '' }, line);
+  }
 });
 
 test('T-shirt sizes follow deck order and have no average', () => {

@@ -25,6 +25,20 @@ export const orderDeck = (deck) => (deckIsNumeric(deck)
   ? [...new Map(deck.map((card) => [Number(card), card]).reverse()).values()].sort((a, b) => Number(a) - Number(b))
   : deck);
 
+/**
+ * Lists copied from a tracker often have the ticket's address at the start or end of the line.
+ * Take it out of the title. An address in the middle of a sentence stays where it is.
+ */
+export function splitLink(line) {
+  const text = line.trim();
+  for (const pattern of [/^(?<title>.+?)[\s,;|–—-]*\s(?<url>\S+)$/, /^(?<url>\S+)\s[\s,;|–—-]*(?<title>.+)$/]) {
+    const { title, url } = text.match(pattern)?.groups ?? {};
+    const link = url?.replace(/^\((.+)\)$|^<(.+)>$/, '$1$2');
+    if (link && link.length <= 1000 && /^https?:\/\//i.test(link) && URL.canParse(link)) return { title, link };
+  }
+  return { title: text, link: '' };
+}
+
 /** The stories and their estimates as a CSV file, in list order. */
 export function storiesCsv(stories) {
   const cell = (value) => {
@@ -58,8 +72,9 @@ export function summarise(votes, deck) {
     : null;
   const suggestion = counted[Math.floor(counted.length / 2)].value;
   const lowerMiddle = counted[Math.floor((counted.length - 1) / 2)].value;
-  // More than one card apart: worth talking about before settling.
-  const wide = deck.indexOf(high) - deck.indexOf(low) > 1;
+  // Someone is more than one card away from the middle: worth talking about before settling.
+  const middle = deck.indexOf(suggestion);
+  const wide = deck.indexOf(high) - middle > 1 || middle - deck.indexOf(low) > 1;
   return {
     counted: counted.length,
     consensus: low === high,

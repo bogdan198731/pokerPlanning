@@ -32,11 +32,13 @@ export function Timer({ team, story, send }) {
       </form>`;
   }
   return html`
-    <div class=${`timer ${running ? '' : 'up'}`}>
+    <div class=${`timer active ${running ? '' : 'up'}`}>
       ${running
         ? html`<b class="clock" role="timer" aria-label="Discussion time left">${clock(left)}</b>`
         : html`<b class="clock" role="alert">Time's up</b>`}
       <button onClick=${() => send('extendTimer', { seconds: 60 })}>+1 min</button>
-      <button onClick=${() => send('stopTimer')}>${running ? 'Stop' : 'Dismiss'}</button>
+      ${running
+        ? html`<button onClick=${() => send('stopTimer')}>Stop</button>`
+        : html`<button aria-label="Dismiss" title="Dismiss" onClick=${() => send('stopTimer')}>×</button>`}
     </div>`;
 }

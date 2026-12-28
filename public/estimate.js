@@ -25,13 +25,13 @@ function ClearDialog({ team, send, onClose }) {
     <//>`;
 }
 
-function StoryList({ team, send }) {
+function StoryList({ team, send, lookingAt, onLook }) {
   const [clearing, setClearing] = useState(false);
   const open = team.stories.filter((s) => s.estimate === null);
   const done = team.stories.filter((s) => s.estimate !== null);
   const item = (s) => html`
     <li key=${s.id}>
-      <button class="story-link" aria-current=${s.id === team.currentId ? 'true' : null} onClick=${() => send('select', { storyId: s.id })}>
+      <button class=${`story-link ${s.id === lookingAt ? 'looking' : ''}`} aria-current=${s.id === team.currentId ? 'true' : null} onClick=${() => onLook(s.id)}>
         <span>${s.title}</span>
         ${s.estimate !== null
           ? html`<b class="chip">${s.estimate}</b>`
@@ -137,7 +137,12 @@ function Hand({ team, story, send }) {
 
 export function EstimateView({ team, send }) {
   const [editingId, setEditingId] = useState(null);
-  const story = team.stories.find((s) => s.id === team.currentId);
+  // Opening a story from the list shows it to this person only; the team stays where it is.
+  const [lookingId, setLookingId] = useState(null);
+  const teamStory = team.stories.find((s) => s.id === team.currentId);
+  const looking = lookingId !== team.currentId && team.stories.find((s) => s.id === lookingId);
+  const story = looking || teamStory;
+  useEffect(() => { if (lookingId === team.currentId) setLookingId(null); }, [lookingId, team.currentId]);
   // Stay on the story being edited even when the team moves on to another one.
   const editing = team.stories.find((s) => s.id === editingId);
   const voters = team.members.filter((m) => !m.spectator);
@@ -151,8 +156,13 @@ export function EstimateView({ team, send }) {
   const focused = document.activeElement; // before this update reaches the page
   useEffect(() => {
     if (!focused || focused.isConnected) return;
-    area.current.querySelector(story?.revealed ? '.results' : '.story-head h2')?.focus({ preventScroll: true });
-  }, [story?.id, story?.revealed]);
+    const target = story?.revealed && !looking ? '.results' : '.story-head h2';
+    area.current.querySelector(target)?.focus({ preventScroll: true });
+  }, [story?.id, story?.revealed, Boolean(looking)]);
+  useEffect(() => {
+    // On a phone the list is below the story, so bring what was just opened into view.
+    if (looking && area.current.getBoundingClientRect().top < 0) area.current.scrollIntoView();
+  }, [looking?.id]);
 
   return html`
     <main class="estimate" ref=${area}>
@@ -161,16 +171,25 @@ export function EstimateView({ team, send }) {
           <div class="blank"><h2>What are you estimating first?</h2>
           <p>Add your stories and the first one lands here, ready for votes.</p>
           <p class="muted">Here now: ${team.members.map((m) => m.name).join(', ')}</p></div>` : html`
+          ${looking && html`
+            <div class="looking-bar row" role="status">
+              <span>Only you are looking at this story. The team is on <b>${teamStory.title}</b>.</span>
+              <div class="row">
+                <button class="primary" onClick=${() => send('select', { storyId: story.id })}>Move the team here</button>
+                <button onClick=${() => setLookingId(null)}>Back to the team</button>
+              </div>
+            </div>`}
           <div class="story-head">
             <h2 tabindex="-1">${story.title}</h2>
             <div class="row">
               ${story.estimate !== null && html`<span>Estimate <b class="chip">${story.estimate}</b></span>`}
               ${story.link && html`<a href=${story.link} target="_blank" rel="noopener noreferrer">Open ticket</a>`}
               <button class="quiet" onClick=${() => setEditingId(story.id)}>Edit story</button>
-              <${Timer} key=${story.id} ...${{ team, story, send }} />
+              ${!looking && html`<${Timer} key=${story.id} ...${{ team, story, send }} />`}
             </div>
             ${story.notes && html`<p class="notes">${story.notes}</p>`}
           </div>
+          ${!looking && html`
           <div class="felt">
             <${Players} team=${team} story=${story} summary=${summary} />
             ${!story.revealed && html`
@@ -182,9 +201,9 @@ export function EstimateView({ team, send }) {
           ${story.revealed && html`<${Results} key=${story.id} ...${{ team, story, summary, send }} />`}
           ${!story.revealed && (spectator
             ? html`<p class="hand-note">You're observing. To vote, click your name at the top and turn observing off.</p>`
-            : html`<${Hand} ...${{ team, story, send }} />`)}`}
+            : html`<${Hand} ...${{ team, story, send }} />`)}`}`}
       </section>
-      <${StoryList} team=${team} send=${send} />
+      <${StoryList} ...${{ team, send }} lookingAt=${looking ? looking.id : null} onLook=${setLookingId} />
       ${editing && html`<${StoryDialog} key=${editing.id} story=${editing} ...${{ team, send }} onClose=${() => setEditingId(null)} />`}
     </main>`;
 }
