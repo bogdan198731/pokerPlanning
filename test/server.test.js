@@ -183,6 +183,20 @@ test('turning on automatic reveal shows the cards if everyone has already voted'
   await bo.until(() => bo.current.revealed, 'reveal');
 });
 
+test('a second click on "Vote again" does not erase new votes', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  const storyId = ana.current.id;
+  ana.send('vote', { storyId, value: '3' });
+  bo.send('vote', { storyId, value: '5' });
+  await ana.until(() => ana.current.revealed, 'reveal');
+  ana.send('revote', { storyId });
+  ana.send('vote', { storyId, value: '8' });
+  await bo.until(() => bo.current.votes.length === 1, 'new vote');
+  bo.send('revote', { storyId });
+  bo.send('vote', { storyId, value: '8' });
+  await ana.until(() => ana.current.revealed, 'both votes to count');
+});
+
 test('an edit changes only the fields it names', async () => {
   const { players: [ana] } = await table('Ana');
   const storyId = ana.current.id;
