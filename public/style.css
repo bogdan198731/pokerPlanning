@@ -76,6 +76,9 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
   background: var(--face); color: var(--face-ink); border: 1px solid #aeb7cd;
   font-weight: 750; font-stretch: 88%; font-size: 1.625rem; line-height: 1; font-variant-numeric: tabular-nums;
 }
+.card.chars-3 { font-size: 1.375rem; }
+.card.chars-4 { font-size: 1.25rem; font-stretch: 70%; }
+.card.chars-5 { font-size: 1.125rem; font-stretch: 62%; }
 .card.back {
   border: 4px solid var(--face);
   background: repeating-linear-gradient(45deg, #fff5 0 1.5px, #0000 1.5px 8px), repeating-linear-gradient(-45deg, #fff5 0 1.5px, #0000 1.5px 8px), var(--back);
@@ -175,9 +178,13 @@ dialog h2 { font-size: 1.375rem; }
   .felt { padding: 20px 12px; gap: 20px; }
   .players { gap: 16px 4px; }
   .players li { width: 74px; }
-  .players .card { width: 50px; height: 70px; font-size: 1.375rem; }
+  .players .card { width: 50px; height: 70px; }
   .hand { gap: 10px 6px; }
-  .hand .card { width: 48px; height: 66px; font-size: 1.375rem; }
+  .hand .card { width: 48px; height: 66px; }
+  .estimate .card { font-size: 1.375rem; }
+  .estimate .card.chars-3 { font-size: 1.125rem; }
+  .estimate .card.chars-4 { font-size: 1rem; }
+  .estimate .card.chars-5 { font-size: .9375rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .card.face { animation: flip .3s ease-out; }

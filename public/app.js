@@ -2,7 +2,7 @@ import { html, render, useEffect, useRef, useState } from './vendor/htm-preact.j
 import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
 import { DECKS, SPECIAL_CARDS, orderDeck } from './shared.js';
-import { Dialog, Field, blankField, changedFields } from './ui.js';
+import { Dialog, Field, blankField, cardClass, changedFields } from './ui.js';
 
 function Home() {
   const [name, setName] = useState('');
@@ -47,7 +47,7 @@ function Home() {
         <h1>Planning poker</h1>
         <p>Estimate stories together. Create a team, share its link, and everyone sees the same board live.</p>
         <div class="fan" aria-hidden="true">
-          ${preview.slice(0, 9).map((c, i, all) => html`<span class="card" style=${{ '--turn': i - (all.length - 1) / 2 }}>${c}</span>`)}
+          ${preview.slice(0, 9).map((c, i, all) => html`<span class=${cardClass(c)} style=${{ '--turn': i - (all.length - 1) / 2 }}>${c}</span>`)}
         </div>
       </div>
       <div class="home-side">

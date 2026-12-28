@@ -1,7 +1,7 @@
 import { html, useState } from './vendor/htm-preact.js';
 import { BREAK, SPECIAL_CARDS, UNSURE, storiesCsv, summarise } from './shared.js';
 import { Timer } from './timer.js';
-import { AddStories, StoryDialog } from './ui.js';
+import { AddStories, StoryDialog, cardClass } from './ui.js';
 
 const CARD_NAMES = { [UNSURE]: 'Not sure', [BREAK]: 'Need a break' };
 const listNames = new Intl.ListFormat('en', { type: 'conjunction' });
@@ -48,7 +48,7 @@ function Players({ team, story, summary }) {
     const label = !vote ? (story.revealed ? 'did not vote' : 'choosing') : story.revealed ? `voted ${CARD_NAMES[vote.value] ?? vote.value}` : 'has voted';
     return html`
       <li key=${id} class=${away ? 'away' : ''}>
-        <span class=${`card ${state} ${outlier ? 'outlier' : ''}`} role="img" aria-label=${label}>${state === 'face' ? vote.value : ''}</span>
+        <span class=${`${state === 'face' ? cardClass(vote.value) : 'card'} ${state} ${outlier ? 'outlier' : ''}`} role="img" aria-label=${label}>${state === 'face' ? vote.value : ''}</span>
         <span class="player-name">${name}${id === team.me ? ' (you)' : ''}</span>
       </li>`;
   };
@@ -107,7 +107,7 @@ function Hand({ team, story, send }) {
     <div class="hand" role="group" aria-label="Your cards">
       ${[...team.deck, ...SPECIAL_CARDS].map((value) => {
         const chosen = story.myVote === value;
-        return html`<button class="card" key=${value} aria-pressed=${chosen} aria-label=${CARD_NAMES[value] ?? value} title=${CARD_NAMES[value] ?? null}
+        return html`<button class=${cardClass(value)} key=${value} aria-pressed=${chosen} aria-label=${CARD_NAMES[value] ?? value} title=${CARD_NAMES[value] ?? null}
           onClick=${() => send('vote', { storyId: story.id, value: chosen ? null : value })}>${value}</button>`;
       })}
     </div>`;

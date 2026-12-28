@@ -1,6 +1,9 @@
 import { LIMITS } from './shared.js';
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
 
+/** Custom cards can hold up to five characters, which need smaller, narrower text. */
+export const cardClass = (value) => (value.length > 2 ? `card chars-${Math.min(value.length, 5)}` : 'card');
+
 export function Field({ label, hint, children }) {
   return html`<label class="field"><span>${label}</span>${children}${hint && html`<small>${hint}</small>`}</label>`;
 }
