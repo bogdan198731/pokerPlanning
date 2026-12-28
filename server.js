@@ -26,9 +26,10 @@ const HEADERS = {
 const MAX_CONNECTIONS_PER_TEAM = 100;
 const TEAMS_PER_HOUR = 30;
 
-export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientIpHeader = '', heartbeatMs = 30000,
+export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientIpHeader = '', heartbeatMs = 30000, returnMs = 60000,
   version = process.env.RENDER_GIT_COMMIT?.slice(0, 7) } = {}) {
   const store = new Store(dataDir);
+  const startedAt = Date.now();
   const rooms = new Map(); // team id -> Set of joined sockets
   let creations = new Map(); // ip -> teams created in the current hour
 
@@ -133,7 +134,7 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
       ...[...room].map((other) => other.member),
       ...Object.entries(current?.round.votes ?? {}).map(([voter, vote]) => ({ id: voter, name: vote.name })),
     ].filter((other) => other.id !== id).map((other) => other.name);
-    member.name = nameAtTable(team, id, member.name, taken);
+    member.name = nameAtTable(team, id, member.name, taken, Date.now() - startedAt < returnMs); // everyone returns at once after a restart
 
     const wasVoting = ws.member?.spectator === false;
     rooms.set(teamId, room);

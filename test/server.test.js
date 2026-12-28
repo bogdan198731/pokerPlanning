@@ -27,10 +27,10 @@ async function newTeam(body = { name: 'Alpha', deck: 'fibonacci' }) {
 }
 
 class Player {
-  constructor(teamId, name, { spectator = false, token = `token-for-${name}-padded` } = {}) {
+  constructor(teamId, name, { spectator = false, token = `token-for-${name}-padded`, port = app.port } = {}) {
     this.raw = [];
     this.error = null;
-    this.ws = new WebSocket(`ws://localhost:${app.port}/ws`);
+    this.ws = new WebSocket(`ws://localhost:${port}/ws`);
     this.ws.on('open', () => this.ws.send(JSON.stringify({ type: 'join', teamId, name, spectator, token })));
     this.ws.on('message', (data) => {
       this.raw.push(String(data));
@@ -248,7 +248,7 @@ test('a link pasted with a story goes into its link field', async () => {
   assert.deepEqual([title, link], ['PAY-1 Refund', 'https://tracker.example.com/PAY-1']);
 });
 
-test('people with the same name can be told apart, also after everyone reconnects', async () => {
+test('people with the same name can be told apart, also after a restart brings everyone back', async () => {
   const { id } = await newTeam();
   const join = (n, name = 'Ana') => new Player(id, name, { token: `token-number-${n}-padded` });
   const first = join(1);
@@ -275,6 +275,35 @@ test('people with the same name can be told apart, also after everyone reconnect
 
   secondBack.ws.send(JSON.stringify({ type: 'join', teamId: id, name: 'Ana Pop', token: 'token-number-2-padded' }));
   await firstBack.until(() => names(firstBack).includes('Ana Pop'), 'a new name without a number');
+});
+
+test('a number after a name goes away once nobody else has that name', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'poker-'));
+  const calm = await startServer({ port: 0, dataDir: dir, returnMs: 0 }); // long after a restart
+  const res = await fetch(`http://localhost:${calm.port}/api/teams`, { method: 'POST', body: '{"name":"T","deck":"powers"}' });
+  const { id } = await res.json();
+  const join_ = (n) => new Player(id, 'Ana', { token: `token-number-${n}-padded`, port: calm.port });
+  const names = (p) => p.team.members.map((m) => m.name).join();
+  try {
+    const first = join_(1);
+    await first.until(() => first.team, 'first');
+    let second = join_(2);
+    await first.until(() => names(first) === 'Ana,Ana (2)', 'the number');
+    second.ws.close();
+    await first.until(() => names(first) === 'Ana', 'second to leave');
+    second = join_(2);
+    await first.until(() => names(first) === 'Ana,Ana (2)', 'the same number while the first is here');
+    first.ws.close();
+    second.ws.close();
+    await second.until(() => first.closed && second.closed, 'both to leave');
+    const alone = join_(2);
+    await alone.until(() => alone.team, 'second to return alone');
+    assert.equal(names(alone), 'Ana');
+    alone.ws.close();
+  } finally {
+    await calm.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('an edit changes only the fields it names', async () => {
