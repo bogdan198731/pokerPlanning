@@ -169,8 +169,9 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 dialog { width: min(500px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 24px; background: var(--panel); color: var(--ink); }
 dialog::backdrop { background: #0c1226a6; }
 dialog h2 { font-size: 1.375rem; }
-.toast-area { position: fixed; inset: auto 16px 20px; display: grid; justify-items: center; pointer-events: none; z-index: 5; }
-.toast { background: var(--ink); color: var(--page); padding: 10px 18px; border-radius: 8px; font-weight: 600; }
+/* At the top, because the voting cards are at the bottom. */
+.toast-area { position: fixed; inset: 12px 16px auto; display: grid; justify-items: center; pointer-events: none; z-index: 5; }
+.toast { overflow-wrap: anywhere; background: var(--ink); color: var(--page); padding: 10px 18px; border-radius: 8px; font-weight: 600; }
 
 @media (max-width: 860px) {
   .home { grid-template-columns: minmax(0, 1fr); gap: 32px; }

@@ -79,6 +79,9 @@ function Players({ team, story, summary, past = false }) {
     ${observers.length > 0 && html`<p class="observers">Observing: ${observers.map((m) => m.name).join(', ')}</p>`}`;
 }
 
+/** The last story is saved, so there is nothing left to move on to. */
+const isAllDone = (team, story) => story.saved && team.stories.every((s) => s.estimate !== null);
+
 function Results({ team, story, summary, send }) {
   const [picked, setPicked] = useState(null);
   // Votes far apart need another round, so saving then takes a deliberate choice.
@@ -93,10 +96,13 @@ function Results({ team, story, summary, send }) {
   const toAsk = unsure.filter(isHere);
   const left = [...outliers, ...unsure].filter((v) => !isHere(v));
   const tired = story.votes.filter((v) => v.value === BREAK).map((v) => v.name);
-  const allDone = story.saved && team.stories.every((s) => s.estimate !== null);
+  const allDone = isAllDone(team, story);
+  const voteAgain = summary.wide || !summary.counted; // the sensible next step, rather than saving
+  const breakTime = story.votes.length > 0 && tired.length === story.votes.length;
   const most = Math.max(...summary.distribution.map((d) => d.count));
   let headline = unsure.length ? 'Close, but not everyone is sure' : 'Close enough to settle';
-  if (!summary.counted) headline = 'No estimates in this round';
+  if (breakTime) headline = 'Time for a break';
+  else if (!summary.counted) headline = 'No estimates in this round';
   else if (summary.counted === 1) headline = 'Only one estimate';
   else if (summary.consensus && tired.length && !unsure.length) headline = `Agreed on ${summary.suggestion}`;
   else if (summary.consensus) headline = unsure.length ? `Agreed on ${summary.suggestion}, but not everyone is sure` : `Everyone agrees on ${summary.suggestion}`;
@@ -108,7 +114,8 @@ function Results({ team, story, summary, send }) {
         ${toAsk.length > 0 && html`<p>First ask ${listNames.format(toAsk.map((v) => v.name))} what is unclear.</p>`}
         ${summary.wide && html`<p>${toExplain.length ? `Ask ${withCard(toExplain)} to explain, then vote again.` : 'Talk about it, then vote again.'}</p>`}
         ${left.length > 0 && html`<p>${withCard(left)} ${left.length === 1 ? 'has' : 'have'} left.</p>`}
-        ${tired.length > 0 && html`<p>${listNames.format(tired)} asked for a break.</p>`}
+        ${breakTime ? html`<p>Everyone who voted asked for one. Vote again when you are back.</p>`
+          : tired.length > 0 && html`<p>${listNames.format(tired)} asked for a break.</p>`}
         ${summary.average !== null && !summary.consensus && html`<p>Average ${summary.average}</p>`}
       </div>
       ${summary.distribution.length > 1 && html`
@@ -121,15 +128,15 @@ function Results({ team, story, summary, send }) {
         <button type="button" class="primary" onClick=${() => exportCsv(team)}>Export CSV</button>
         <button type="button" onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
       </div>` : html`
-      <form class="row" onSubmit=${(e) => { e.preventDefault(); if (choice) send('accept', { storyId: story.id, value: choice }); }}>
+      <form class="row" onSubmit=${(e) => { e.preventDefault(); if (choice) send('accept', { storyId: story.id, value: choice, was: story.estimate }); }}>
         <label class="inline">Estimate
           <select value=${choice} onChange=${(e) => setPicked(e.target.value)} required>
             ${!preset && html`<option value="">Choose</option>`}
             ${team.deck.map((c) => html`<option value=${c}>${c}</option>`)}
           </select>
         </label>
-        <button class=${summary.wide ? '' : 'primary'}>Save estimate</button>
-        <button type="button" class=${summary.wide ? 'primary' : ''} onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
+        <button class=${voteAgain ? '' : 'primary'}>Save estimate</button>
+        <button type="button" class=${voteAgain ? 'primary' : ''} onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
       </form>`}
     </section>`;
 }
@@ -190,7 +197,7 @@ export function EstimateView({ team, send }) {
     if (!focused || focused.isConnected) return;
     const target = story?.revealed && !looking ? '.results' : '.story-head h2';
     area.current.querySelector(target)?.focus({ preventScroll: true });
-  }, [story?.id, story?.revealed, Boolean(looking)]);
+  }, [story?.id, story?.revealed, Boolean(looking), Boolean(story) && isAllDone(team, story)]);
   useEffect(() => {
     // On a phone the list is below the story, so bring what was just opened into view.
     if (looking && area.current.getBoundingClientRect().top < 0) area.current.scrollIntoView();

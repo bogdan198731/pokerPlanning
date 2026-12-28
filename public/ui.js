@@ -1,4 +1,4 @@
-import { LIMITS, splitLink, splitDuplicates } from './shared.js';
+import { LIMITS, splitDuplicates, splitLink } from './shared.js';
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
 
 /** Custom cards can hold up to five characters, which need smaller, narrower text. */
@@ -110,14 +110,20 @@ export function AddStories({ team, send }) {
   let problem = '';
   if (tooLong) problem = `Shorten "${tooLong.slice(0, 40)}…". It has ${tooLong.length} characters and the limit is ${LIMITS.title}.`;
   else if (titles.length > room) problem = `This team has room for ${room} more stories, and the list has ${titles.length}.`;
+  const input = useRef();
   function add(event) {
     event.preventDefault();
-    if (titles.length && !problem && send('addStories', { titles })) setValue('');
+    // The button is disabled once the box is empty, which would leave a keyboard user nowhere.
+    // Not after a tap, as that would open the on-screen keyboard.
+    const byKeyboard = event.submitter?.matches(':focus-visible');
+    if (!titles.length || problem || !send('addStories', { titles })) return;
+    setValue('');
+    if (byKeyboard) input.current.focus();
   }
   return html`
     <form class="add" onSubmit=${add}>
       <${Field} label="Add stories" hint="One per line. A link at the start or end becomes the ticket link.">
-        <textarea rows=${Math.min(6, Math.max(2, value.split('\n').length))} value=${value} onInput=${(e) => setValue(e.target.value)}></textarea>
+        <textarea ref=${input} rows=${Math.min(6, Math.max(2, value.split('\n').length))} value=${value} onInput=${(e) => setValue(e.target.value)}></textarea>
       <//>
       ${repeated.length > 0 && html`<p class="skipped" role="status">Already on the list, so skipped: ${repeated.slice(0, 3).join(', ')}${more > 0 ? ` and ${more} more` : ''}</p>`}
       ${problem && html`<p class="error" role="alert">${problem}</p>`}

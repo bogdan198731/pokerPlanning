@@ -1,7 +1,8 @@
 import { html, render, useEffect, useRef, useState } from './vendor/htm-preact.js';
 import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
-import { DECKS, SPECIAL_CARDS, orderDeck } from './shared.js';
+import { DECKS, SPECIAL_CARDS, justSaved, orderDeck, shorten } from './shared.js';
+import { useTimeUp } from './timer.js';
 import { Dialog, Field, blankField, cardClass, changedFields } from './ui.js';
 
 function Home() {
@@ -169,6 +170,7 @@ function Team({ teamId }) {
   const [toast, setToast] = useState(null);
   const [dialog, setDialog] = useState(null);
   const connection = useRef();
+  const latestTeam = useRef(null);
   const latestProfile = useRef(me);
   latestProfile.current = me;
   const joined = Boolean(me);
@@ -176,7 +178,14 @@ function Team({ teamId }) {
   useEffect(() => {
     if (!joined) return undefined;
     connection.current = connect(teamId, () => latestProfile.current, {
-      onTeam: (next) => { setRefusal(null); setTeam(next); },
+      onTeam: (next) => {
+        setRefusal(null);
+        // Saving moves everyone on to the next story, so say what was saved.
+        const story = latestTeam.current && justSaved(latestTeam.current.stories, next.stories);
+        if (story) setToast({ message: `"${shorten(story.title)}" saved as ${story.estimate}` });
+        latestTeam.current = next;
+        setTeam(next);
+      },
       onStatus: setOnline,
       onError: (message) => { setRefusal(message); setToast({ message }); },
       onMissing: () => { recentTeams.forget(teamId); setMissing(true); },
@@ -185,11 +194,12 @@ function Team({ teamId }) {
     return () => connection.current.stop();
   }, [teamId, joined]);
 
+  const timeUp = useTimeUp(team?.timer?.endsAt ?? null);
   useEffect(() => {
-    if (!team) return;
-    document.title = `${team.name} · Planning poker`;
-    recentTeams.remember(team);
-  }, [team?.name]);
+    // The tab's title is all that people in another tab can see.
+    if (team) document.title = timeUp ? `Time's up · ${team.name}` : `${team.name} · Planning poker`;
+  }, [team?.name, timeUp]);
+  useEffect(() => { if (team) recentTeams.remember(team); }, [team?.name]);
 
   useEffect(() => {
     if (!toast) return undefined;

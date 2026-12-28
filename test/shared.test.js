@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECKS, orderDeck, splitLink, storiesCsv, summarise, splitDuplicates } from '../public/shared.js';
+import { DECKS, justSaved, orderDeck, splitLink, storiesCsv, summarise, splitDuplicates } from '../public/shared.js';
 
 const votes = (...values) => values.map((value, i) => ({ id: String(i), name: `P${i}`, value }));
 const fib = DECKS.fibonacci.cards;
@@ -52,6 +52,16 @@ test('stories already waiting, or pasted twice, are left out', () => {
     fresh: ['Search', 'Export', 'Bug https://t.example.com/2'],
     repeated: ['login', 'EXPORT', 'Bug'],
   });
+});
+
+test('notices the one story that was just saved', () => {
+  const story = (id, estimate, saved) => ({ id, estimate, saved });
+  const before = [story('a', null, false), story('b', '3', true)];
+  assert.equal(justSaved(before, before), null);
+  assert.equal(justSaved(before, [story('a', '5', true), before[1]]).id, 'a');
+  assert.equal(justSaved(before, [before[0], story('b', '8', true)]).id, 'b'); // changed later
+  assert.equal(justSaved(before, [before[0], before[1], story('c', '8', true)]), null); // was not here before
+  assert.equal(justSaved(before, [story('a', '5', true), story('b', '8', true)]), null); // back after a while
 });
 
 test('T-shirt sizes follow deck order and have no average', () => {

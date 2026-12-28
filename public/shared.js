@@ -111,3 +111,14 @@ export function splitDuplicates(lines, stories) {
   }
   return { fresh, repeated };
 }
+
+export const shorten = (title) => (title.length > 60 ? `${title.slice(0, 59).trimEnd()}…` : title);
+
+/** The story whose estimate was saved between two updates, or null if that is not exactly one. */
+export function justSaved(before, after) {
+  const saved = after.filter((s) => {
+    const old = before.find((o) => o.id === s.id);
+    return old && s.saved && (!old.saved || old.estimate !== s.estimate);
+  });
+  return saved.length === 1 ? saved[0] : null;
+}

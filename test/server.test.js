@@ -114,6 +114,27 @@ test('a saved round is marked as settled until the team votes again', async () =
   assert.equal(story().estimate, '3');
 });
 
+test('when two people save different estimates, the first one stays and the second person is told', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  const [first, second] = ana.team.stories.map((s) => s.id);
+  const estimate = (id) => ana.team.stories.find((s) => s.id === id).estimate;
+  for (const storyId of [first, second]) {
+    ana.send('vote', { storyId, value: '3' });
+    bo.send('vote', { storyId, value: '8' });
+    await bo.until(() => bo.team.stories.find((s) => s.id === storyId).revealed, 'reveal');
+    ana.send('accept', { storyId, value: '3', was: null });
+    await bo.until(() => bo.team.stories.find((s) => s.id === storyId).saved, 'the first estimate');
+    bo.error = undefined;
+    bo.send('accept', { storyId, value: '8', was: null }); // clicked before seeing Ana's
+    await bo.until(() => bo.error, 'the refusal');
+    assert.match(JSON.stringify(bo.error), /already saved as 3/);
+    assert.equal(estimate(storyId), '3');
+  }
+  // Changing it on purpose, having seen the 3, still works.
+  bo.send('accept', { storyId: second, value: '8', was: '3' });
+  await ana.until(() => estimate(second) === '8', 'the change');
+});
+
 test('the discussion timer is shared, can be extended, and clears when the team moves on', async () => {
   const { players: [ana, bo] } = await table('Ana', 'Bo');
   const [first, second] = ana.team.stories;
