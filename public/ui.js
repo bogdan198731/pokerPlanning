@@ -15,7 +15,8 @@ export function blankField(form) {
 
 /**
  * Modal dialog. With onSubmit it is a form; without, it only has a Close button.
- * check may return a message, which keeps the dialog open with everything typed so far.
+ * check may return a message, and onSubmit may return false when offline. Both keep the
+ * dialog open with everything typed so far.
  */
 export function Dialog({ title, submit, danger, check, onSubmit, onClose, children }) {
   const ref = useRef();
@@ -26,7 +27,10 @@ export function Dialog({ title, submit, danger, check, onSubmit, onClose, childr
     const found = blankField(event.target) || check?.() || '';
     setProblem(found);
     if (found) return;
-    onSubmit?.();
+    if (onSubmit?.() === false) {
+      setProblem('You are offline. Nothing was saved. Try again once you are reconnected.');
+      return;
+    }
     ref.current.close();
   }
   return html`
@@ -67,7 +71,7 @@ export function StoryDialog({ team, story, send, onClose }) {
     ? 'The link must start with http:// or https://.' : '');
   function save() {
     const changes = changedFields(opened, { title, link, notes, estimate: estimate || null });
-    if (Object.keys(changes).length) send('editStory', { storyId, ...changes });
+    return Object.keys(changes).length ? send('editStory', { storyId, ...changes }) : true;
   }
   return html`
     <${Dialog} title="Edit story" submit="Save" onClose=${onClose}

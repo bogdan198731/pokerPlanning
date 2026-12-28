@@ -119,7 +119,7 @@ function SettingsDialog({ team, me, send, onProfile, onClose }) {
   function save() {
     if (name.trim() !== me.name || spectator !== me.spectator) onProfile({ name: name.trim(), spectator });
     const changes = changedFields(opened, { name: teamName.trim(), autoReveal });
-    if (Object.keys(changes).length) send('settings', changes);
+    return Object.keys(changes).length ? send('settings', changes) : true;
   }
   return html`
     <${Dialog} title="Settings" submit="Save" onSubmit=${save} onClose=${onClose}>
