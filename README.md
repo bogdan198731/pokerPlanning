@@ -3,8 +3,8 @@
 Real-time planning poker for several teams on one server.
 
 - **Teams:** each team gets its own private link. Teams never see each other's data.
-- **Estimate:** votes stay hidden on the server until they are revealed. The app points out who voted far from the rest and suggests the median card. A shared timer keeps discussions short.
-- **Export:** download the stories and their estimates as a CSV file.
+- **Estimate:** votes stay hidden on the server until they are revealed. The app points out who voted far from the rest and, when votes are close, suggests the median card. A shared timer keeps discussions short.
+- **Export:** download the stories and their estimates as a CSV file, then clear them before the next session.
 - **Decks:** Fibonacci, modified Fibonacci, powers of 2, T-shirt sizes, or your own.
 
 ## Run it on your computer

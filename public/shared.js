@@ -57,6 +57,7 @@ export function summarise(votes, deck) {
     ? Math.round((counted.reduce((n, v) => n + Number(v.value), 0) / counted.length) * 10) / 10
     : null;
   const suggestion = counted[Math.floor(counted.length / 2)].value;
+  const lowerMiddle = counted[Math.floor((counted.length - 1) / 2)].value;
   // More than one card apart: worth talking about before settling.
   const wide = deck.indexOf(high) - deck.indexOf(low) > 1;
   return {
@@ -69,6 +70,7 @@ export function summarise(votes, deck) {
     high,
     wide,
     // The extreme votes, unless that is where the middle of the group already is.
-    outliers: wide ? [low, high].filter((v) => v !== suggestion) : [],
+    // An even split has no such middle, so both sides count.
+    outliers: wide ? [low, high].filter((v) => v !== suggestion || v !== lowerMiddle) : [],
   };
 }

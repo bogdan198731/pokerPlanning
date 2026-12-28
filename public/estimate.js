@@ -1,7 +1,7 @@
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
 import { BREAK, SPECIAL_CARDS, UNSURE, storiesCsv, summarise } from './shared.js';
 import { Timer } from './timer.js';
-import { AddStories, StoryDialog, cardClass } from './ui.js';
+import { AddStories, Dialog, StoryDialog, cardClass } from './ui.js';
 
 const CARD_NAMES = { [UNSURE]: 'Not sure', [BREAK]: 'Need a break' };
 const listNames = new Intl.ListFormat('en', { type: 'conjunction' });
@@ -14,7 +14,19 @@ function exportCsv(team) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+function ClearDialog({ team, send, onClose }) {
+  const [ids] = useState(() => team.stories.filter((s) => s.estimate !== null).map((s) => s.id));
+  const what = ids.length === 1 ? '1 story' : `${ids.length} stories`;
+  return html`
+    <${Dialog} title="Clear estimated stories" submit=${`Clear ${what}`} onClose=${onClose}
+      onSubmit=${() => send('clearEstimated', { storyIds: ids })}>
+      <p>This removes ${what} with their estimates and notes, for the whole team. It can't be undone.</p>
+      <p>To keep a copy, export first. <button type="button" class="quiet" onClick=${() => exportCsv(team)}>Export CSV</button></p>
+    <//>`;
+}
+
 function StoryList({ team, send }) {
+  const [clearing, setClearing] = useState(false);
   const open = team.stories.filter((s) => s.estimate === null);
   const done = team.stories.filter((s) => s.estimate !== null);
   const item = (s) => html`
@@ -31,8 +43,13 @@ function StoryList({ team, send }) {
       <${AddStories} team=${team} send=${send} />
       ${open.length > 0 && html`<h2>To estimate <small>${open.length}</small></h2><ul>${open.map(item)}</ul>`}
       ${done.length > 0 && html`<h2>Estimated <small>${done.length}</small></h2><ul>${done.map(item)}</ul>`}
-      ${done.length > 0 && html`<button class="export" onClick=${() => exportCsv(team)}>Export CSV</button>`}
-    </aside>`;
+      ${done.length > 0 && html`
+        <div class="row list-actions">
+          <button onClick=${() => exportCsv(team)}>Export CSV</button>
+          <button class="quiet" onClick=${() => setClearing(true)}>Clear estimated</button>
+        </div>`}
+    </aside>
+    ${clearing && html`<${ClearDialog} ...${{ team, send }} onClose=${() => setClearing(false)} />`}`;
 }
 
 function Players({ team, story, summary }) {
@@ -60,15 +77,19 @@ function Players({ team, story, summary }) {
 
 function Results({ team, story, summary, send }) {
   const [picked, setPicked] = useState(null);
-  const choice = picked ?? summary.suggestion ?? '';
+  // Votes far apart need another round, so saving then takes a deliberate choice.
+  const preset = summary.wide ? null : summary.suggestion;
+  const choice = picked ?? preset ?? '';
   const outliers = listNames.format(summary.outliers.flatMap((value) =>
     story.votes.filter((v) => v.value === value).map((v) => `${v.name} (${value})`)));
   const unsure = story.votes.filter((v) => v.value === UNSURE).map((v) => v.name);
+  const tired = story.votes.filter((v) => v.value === BREAK).map((v) => v.name);
   const allDone = story.saved && team.stories.every((s) => s.estimate !== null);
   const most = Math.max(...summary.distribution.map((d) => d.count));
   let headline = unsure.length ? 'Close, but not everyone is sure' : 'Close enough to settle';
   if (!summary.counted) headline = 'No estimates in this round';
   else if (summary.counted === 1) headline = 'Only one estimate';
+  else if (summary.consensus && tired.length && !unsure.length) headline = `Agreed on ${summary.suggestion}`;
   else if (summary.consensus) headline = unsure.length ? `Agreed on ${summary.suggestion}, but not everyone is sure` : `Everyone agrees on ${summary.suggestion}`;
   else if (summary.wide) headline = `From ${summary.low} to ${summary.high}: talk it through`;
   return html`
@@ -77,6 +98,7 @@ function Results({ team, story, summary, send }) {
         <h3 role="status">${headline}</h3>
         ${unsure.length > 0 && html`<p>First ask ${listNames.format(unsure)} what is unclear.</p>`}
         ${summary.wide && html`<p>Ask ${outliers} to explain, then vote again.</p>`}
+        ${tired.length > 0 && html`<p>${listNames.format(tired)} asked for a break.</p>`}
         ${summary.average !== null && !summary.consensus && html`<p>Average ${summary.average}</p>`}
       </div>
       ${summary.distribution.length > 1 && html`
@@ -92,12 +114,12 @@ function Results({ team, story, summary, send }) {
       <form class="row" onSubmit=${(e) => { e.preventDefault(); if (choice) send('accept', { storyId: story.id, value: choice }); }}>
         <label class="inline">Estimate
           <select value=${choice} onChange=${(e) => setPicked(e.target.value)} required>
-            ${!summary.suggestion && html`<option value="">Choose</option>`}
+            ${!preset && html`<option value="">Choose</option>`}
             ${team.deck.map((c) => html`<option value=${c}>${c}</option>`)}
           </select>
         </label>
-        <button class="primary">Save estimate</button>
-        <button type="button" onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
+        <button class=${summary.wide ? '' : 'primary'}>Save estimate</button>
+        <button type="button" class=${summary.wide ? 'primary' : ''} onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
       </form>`}
     </section>`;
 }

@@ -197,6 +197,49 @@ test('a second click on "Vote again" does not erase new votes', async () => {
   await ana.until(() => ana.current.revealed, 'both votes to count');
 });
 
+test('adding stories moves on from an estimate entered by hand, or saved by an older version', async () => {
+  const { players: [ana] } = await table('Ana');
+  const [first, second] = ana.team.stories.map((s) => s.id);
+  ana.send('editStory', { storyId: second, estimate: '2' });
+  ana.send('vote', { storyId: first, value: '3' });
+  ana.send('reveal', { storyId: first });
+  ana.send('editStory', { storyId: first, estimate: '3' });
+  ana.send('addStories', { titles: ['Third'] });
+  await ana.until(() => ana.current.title === 'Third', 'the new story');
+
+  const id = 'saved-by-version';
+  writeFileSync(join(dataDir, `${id}.json`), JSON.stringify({
+    id, name: 'Old', deck: ['1', '2', '3'], autoReveal: true, currentId: 'a',
+    stories: [{ id: 'a', title: 'Login', link: '', notes: '', estimate: '2', round: { revealed: true, votes: { x: { name: 'X', value: '2' } } } }],
+  }));
+  const bo = new Player(id, 'Bo');
+  await bo.until(() => bo.team, 'join');
+  bo.send('addStories', { titles: ['Search'] });
+  await bo.until(() => bo.current.title === 'Search', 'the new story');
+});
+
+test('clearing removes only the estimated stories it names, and not one being voted on again', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  ana.send('addStories', { titles: ['Export', 'Import'] });
+  await ana.until(() => ana.team.stories.length === 4, 'stories');
+  const [login, search, exporting, importing] = ana.team.stories.map((s) => s.id);
+  const titles = () => bo.team.stories.map((s) => s.title);
+  for (const storyId of [login, search, exporting]) ana.send('editStory', { storyId, estimate: '5' });
+  ana.send('startTimer', { storyId: login, seconds: 60 });
+  ana.send('clearEstimated', { storyIds: [login, exporting, importing] });
+  await bo.until(() => bo.team.stories.length === 2, 'clearing');
+  assert.deepEqual(titles(), ['Search', 'Import']);
+  assert.equal(bo.current.title, 'Import');
+  assert.equal(bo.team.timer, null);
+
+  ana.send('select', { storyId: search });
+  ana.send('vote', { storyId: search, value: '8' });
+  ana.send('clearEstimated', { storyIds: [search] });
+  ana.send('clearEstimated', {});
+  await ana.until(() => ana.error, 'refusal of an empty request');
+  assert.deepEqual(titles(), ['Search', 'Import']);
+});
+
 test('an edit changes only the fields it names', async () => {
   const { players: [ana] } = await table('Ana');
   const storyId = ana.current.id;

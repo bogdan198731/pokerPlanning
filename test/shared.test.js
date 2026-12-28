@@ -13,6 +13,8 @@ test('suggests the median card and flags a wide spread', () => {
   assert.equal(s.wide, true);
   assert.deepEqual(s.outliers, ['3', '13']);
   assert.deepEqual(summarise(votes('5', '5', '5', '13'), fib).outliers, ['13']);
+  assert.deepEqual(summarise(votes('3', '13', '13'), fib).outliers, ['3']);
+  assert.deepEqual(summarise(votes('3', '13'), fib).outliers, ['3', '13'], 'both sides of an even split');
 });
 
 test('neighbouring cards are not a wide spread, and ties take the higher card', () => {
