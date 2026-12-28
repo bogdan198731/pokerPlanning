@@ -17,8 +17,13 @@ export const SPECIAL_CARDS = [UNSURE, BREAK];
 export const isNumeric = (v) => typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v));
 export const deckIsNumeric = (deck) => deck.every(isNumeric);
 
-/** Suggestions rely on low-to-high order, so sort numbers. Other decks keep the order given. */
-export const orderDeck = (deck) => (deckIsNumeric(deck) ? [...deck].sort((a, b) => Number(a) - Number(b)) : deck);
+/**
+ * Suggestions rely on low-to-high order, so sort numbers, and keep one card for a number written
+ * in two ways, such as 1 and 1.0. Other decks stay as given.
+ */
+export const orderDeck = (deck) => (deckIsNumeric(deck)
+  ? [...new Map(deck.map((card) => [Number(card), card]).reverse()).values()].sort((a, b) => Number(a) - Number(b))
+  : deck);
 
 /** The stories and their estimates as a CSV file, in list order. */
 export function storiesCsv(stories) {

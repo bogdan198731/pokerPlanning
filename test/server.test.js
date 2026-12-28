@@ -305,6 +305,7 @@ test('work survives everyone leaving, and a returning voter keeps their vote', a
 test('rejects bad input', async () => {
   assert.equal((await newTeam({ name: '', deck: 'fibonacci' })).status, 400);
   assert.equal((await newTeam({ name: 'X', deck: ['1'] })).status, 400);
+  assert.equal((await newTeam({ name: 'X', deck: ['1', '1.0'] })).status, 400);
   assert.equal((await newTeam({ name: 'X', deck: 'constructor' })).status, 400);
   assert.equal((await newTeam(null)).status, 400);
 

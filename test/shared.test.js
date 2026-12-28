@@ -41,5 +41,6 @@ test('exports stories as CSV, with quotes and formulas made safe', () => {
 
 test('numeric decks are sorted, other decks keep their order', () => {
   assert.deepEqual(orderDeck(['10', '1', '0.5', '2']), ['0.5', '1', '2', '10']);
+  assert.deepEqual(orderDeck(['2', '1', '1.0', '01']), ['1', '2'], 'the first spelling of a number is kept');
   assert.deepEqual(orderDeck(['small', 'big']), ['small', 'big']);
 });
