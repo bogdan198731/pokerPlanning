@@ -142,6 +142,34 @@ test('the discussion timer is shared, can be extended, and clears when the team 
   await ana.until(() => !ana.team.timer, 'stop');
 });
 
+test('adding stories does not pull the team out of a new vote on an estimated story', async () => {
+  const { players: [ana] } = await table('Ana');
+  const [first, second] = ana.team.stories.map((s) => s.id);
+  for (const storyId of [first, second]) {
+    ana.send('vote', { storyId, value: '3' });
+    ana.send('reveal', { storyId });
+    ana.send('accept', { storyId, value: '3' });
+  }
+  await ana.until(() => ana.team.stories.every((s) => s.saved), 'both saved');
+  ana.send('revote', { storyId: second });
+  ana.send('startTimer', { storyId: second, seconds: 60 });
+  ana.send('addStories', { titles: ['Third'] });
+  await ana.until(() => ana.team.stories.length === 3, 'third story');
+  assert.equal(ana.team.currentId, second);
+  assert.ok(ana.team.timer);
+
+  ana.send('vote', { storyId: second, value: '5' });
+  ana.send('reveal', { storyId: second });
+  ana.send('accept', { storyId: second, value: '5' });
+  await ana.until(() => ana.current.title === 'Third', 'move to the third story');
+  ana.send('deleteStory', { storyId: ana.team.currentId });
+  await ana.until(() => ana.team.stories.length === 2, 'delete');
+  ana.send('startTimer', { storyId: ana.team.currentId, seconds: 60 });
+  ana.send('addStories', { titles: ['Fourth'] });
+  await ana.until(() => ana.current.title === 'Fourth', 'a finished team moves on');
+  assert.equal(ana.team.timer, null);
+});
+
 test('an edit changes only the fields it names', async () => {
   const { players: [ana] } = await table('Ana');
   const storyId = ana.current.id;
