@@ -1,7 +1,6 @@
 import { html, render, useEffect, useRef, useState } from './vendor/htm-preact.js';
 import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
-import { SprintView } from './sprints.js';
 import { DECKS, SPECIAL_CARDS, orderDeck } from './shared.js';
 import { Dialog, Field, blankField, changedFields } from './ui.js';
 
@@ -46,7 +45,7 @@ function Home() {
     <main class="home">
       <div class="home-intro">
         <h1>Planning poker</h1>
-        <p>Estimate stories together, then plan them into sprints. Create a team, share its link, and everyone sees the same board live.</p>
+        <p>Estimate stories together. Create a team, share its link, and everyone sees the same board live.</p>
         <div class="fan" aria-hidden="true">
           ${preview.slice(0, 9).map((c, i, all) => html`<span class="card" style=${{ '--turn': i - (all.length - 1) / 2 }}>${c}</span>`)}
         </div>
@@ -168,7 +167,6 @@ function Team({ teamId }) {
   const [refusal, setRefusal] = useState(null); // why the server would not let us in
   const [toast, setToast] = useState(null);
   const [dialog, setDialog] = useState(null);
-  const [view, setView] = useState(location.hash === '#sprints' ? 'sprints' : 'estimate');
   const connection = useRef();
   const latestProfile = useRef(me);
   latestProfile.current = me;
@@ -196,12 +194,6 @@ function Team({ teamId }) {
     const timer = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(timer);
   }, [toast]);
-
-  useEffect(() => {
-    const onHash = () => setView(location.hash === '#sprints' ? 'sprints' : 'estimate');
-    addEventListener('hashchange', onHash);
-    return () => removeEventListener('hashchange', onHash);
-  }, []);
 
   function updateProfile(next) {
     profile.set(next);
@@ -236,17 +228,13 @@ function Team({ teamId }) {
     <header class="top">
       <a class="logo" href="/" aria-label="All teams"><img src="/icon.svg" alt="" width="28" height="28" /></a>
       <h1>${team.name}</h1>
-      <nav class="tabs" aria-label="Views">
-        <a href="#estimate" aria-current=${view === 'estimate' ? 'page' : null}>Estimate</a>
-        <a href="#sprints" aria-current=${view === 'sprints' ? 'page' : null}>Sprints</a>
-      </nav>
       <div class="top-actions">
         <button class="me" title="Your name and settings" onClick=${() => setDialog('settings')}>${me.name}${me.spectator ? ' (observing)' : ''}</button>
         <button class="primary" onClick=${() => setDialog('invite')}>Invite</button>
       </div>
     </header>
     ${!online && html`<p class="offline" role="status">Connection lost. Reconnecting…</p>`}
-    ${view === 'estimate' ? html`<${EstimateView} ...${props} />` : html`<${SprintView} ...${props} />`}
+    <${EstimateView} ...${props} />
     ${dialog === 'settings' && html`<${SettingsDialog} ...${props} me=${me} onProfile=${updateProfile} onClose=${() => setDialog(null)} />`}
     ${dialog === 'invite' && html`<${InviteDialog} onClose=${() => setDialog(null)} />`}
     <div class="toast-area" role="alert">${toast && html`<p class="toast">${toast.message}</p>`}</div>`;

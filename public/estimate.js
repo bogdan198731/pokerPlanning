@@ -1,10 +1,18 @@
 import { html, useState } from './vendor/htm-preact.js';
-import { BREAK, SPECIAL_CARDS, UNSURE, summarise } from './shared.js';
+import { BREAK, SPECIAL_CARDS, UNSURE, storiesCsv, summarise } from './shared.js';
 import { Timer } from './timer.js';
 import { AddStories, StoryDialog } from './ui.js';
 
 const CARD_NAMES = { [UNSURE]: 'Not sure', [BREAK]: 'Need a break' };
 const listNames = new Intl.ListFormat('en', { type: 'conjunction' });
+
+function exportCsv(team) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([storiesCsv(team.stories)], { type: 'text/csv' }));
+  a.download = `${team.name.replace(/[^\p{L}\p{N}]+/gu, '-')}-stories.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
 function StoryList({ team, send }) {
   const open = team.stories.filter((s) => s.estimate === null);
@@ -23,6 +31,7 @@ function StoryList({ team, send }) {
       <${AddStories} team=${team} send=${send} />
       ${open.length > 0 && html`<h2>To estimate <small>${open.length}</small></h2><ul>${open.map(item)}</ul>`}
       ${done.length > 0 && html`<h2>Estimated <small>${done.length}</small></h2><ul>${done.map(item)}</ul>`}
+      ${done.length > 0 && html`<button class="export" onClick=${() => exportCsv(team)}>Export CSV</button>`}
     </aside>`;
 }
 
@@ -77,7 +86,7 @@ function Results({ team, story, summary, send }) {
       ${allDone ? html`
       <div class="row">
         <b role="status">All stories are estimated</b>
-        <a class="button primary" href="#sprints">Plan sprints</a>
+        <button type="button" class="primary" onClick=${() => exportCsv(team)}>Export CSV</button>
         <button type="button" onClick=${() => send('revote', { storyId: story.id })}>Vote again</button>
       </div>` : html`
       <form class="row" onSubmit=${(e) => { e.preventDefault(); if (choice) send('accept', { storyId: story.id, value: choice }); }}>

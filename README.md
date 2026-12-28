@@ -1,10 +1,10 @@
 # Planning poker
 
-Real-time planning poker and sprint planning for several teams on one server.
+Real-time planning poker for several teams on one server.
 
 - **Teams:** each team gets its own private link. Teams never see each other's data.
 - **Estimate:** votes stay hidden on the server until they are revealed. The app points out who voted far from the rest and suggests the median card. A shared timer keeps discussions short.
-- **Sprints:** drag stories from the backlog into sprints and see points against capacity. Export everything to CSV.
+- **Export:** download the stories and their estimates as a CSV file.
 - **Decks:** Fibonacci, modified Fibonacci, powers of 2, T-shirt sizes, or your own.
 
 ## Run it on your computer
@@ -58,6 +58,6 @@ To delete a team, make sure nobody has its board open, then remove its file from
 ## Code
 
 - `server.js`: web server and live connections
-- `lib/team.js`: every rule about voting, stories and sprints
+- `lib/team.js`: every rule about voting and stories
 - `lib/store.js`: saving to disk
 - `public/`: the interface, plain JavaScript with no build step

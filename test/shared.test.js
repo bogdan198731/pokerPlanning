@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECKS, groupBySprint, orderDeck, summarise, sumPoints } from '../public/shared.js';
+import { DECKS, orderDeck, storiesCsv, summarise } from '../public/shared.js';
 
 const votes = (...values) => values.map((value, i) => ({ id: String(i), name: `P${i}`, value }));
 const fib = DECKS.fibonacci.cards;
@@ -31,14 +31,12 @@ test('handles a round with only special cards', () => {
   assert.equal(summarise(votes('?', '☕'), fib).suggestion, null);
 });
 
-test('sums only numeric estimates', () => {
-  assert.equal(sumPoints([{ estimate: '0.5' }, { estimate: null }, { estimate: '3' }, { estimate: 'XL' }]), 3.5);
-});
-
-test('groups stories by sprint, with the backlog last', () => {
-  const stories = [['a', 's2'], ['b', null], ['c', 's1'], ['d', 's2']].map(([id, sprintId]) => ({ id, sprintId }));
-  const rows = groupBySprint(stories, [{ id: 's1', name: 'One' }, { id: 's2', name: 'Two' }]);
-  assert.deepEqual(rows.map((r) => `${r.sprint}:${r.story.id}`), ['One:c', 'Two:a', 'Two:d', 'Backlog:b']);
+test('exports stories as CSV, with quotes and formulas made safe', () => {
+  const csv = storiesCsv([
+    { title: 'Say "hi"', estimate: '5', link: 'https://example.com/1', notes: 'one\ntwo' },
+    { title: '=1+1', estimate: null, link: '', notes: '' },
+  ]);
+  assert.equal(csv, '\uFEFF"Story","Estimate","Link","Notes"\r\n"Say ""hi""","5","https://example.com/1","one\ntwo"\r\n"\'=1+1","","",""');
 });
 
 test('numeric decks are sorted, other decks keep their order', () => {

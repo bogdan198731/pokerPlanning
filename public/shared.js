@@ -7,7 +7,7 @@ export const DECKS = {
   tshirt: { label: 'T-shirt sizes', cards: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
 };
 
-export const LIMITS = { stories: 500, sprints: 50, deck: 20, title: 200 };
+export const LIMITS = { stories: 500, deck: 20, title: 200 };
 
 // Cards every deck gets. They never count towards an estimate.
 export const UNSURE = '?';
@@ -20,16 +20,15 @@ export const deckIsNumeric = (deck) => deck.every(isNumeric);
 /** Suggestions rely on low-to-high order, so sort numbers. Other decks keep the order given. */
 export const orderDeck = (deck) => (deckIsNumeric(deck) ? [...deck].sort((a, b) => Number(a) - Number(b)) : deck);
 
-/** Sum of numeric estimates, rounded to avoid floating point noise from half points. */
-export function sumPoints(stories) {
-  const total = stories.reduce((n, s) => n + (isNumeric(s.estimate) ? Number(s.estimate) : 0), 0);
-  return Math.round(total * 100) / 100;
-}
-
-/** Stories in board order, sprint by sprint, with the backlog last. */
-export function groupBySprint(stories, sprints) {
-  return [...sprints, { id: null, name: 'Backlog' }].flatMap((sprint) =>
-    stories.filter((s) => s.sprintId === sprint.id).map((story) => ({ sprint: sprint.name, story })));
+/** The stories and their estimates as a CSV file, in list order. */
+export function storiesCsv(stories) {
+  const cell = (value) => {
+    let s = String(value ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stop spreadsheets running it as a formula
+    return `"${s.replaceAll('"', '""')}"`;
+  };
+  const rows = [['Story', 'Estimate', 'Link', 'Notes'], ...stories.map((s) => [s.title, s.estimate, s.link, s.notes])];
+  return `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}`;
 }
 
 /**

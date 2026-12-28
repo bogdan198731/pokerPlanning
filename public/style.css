@@ -100,9 +100,6 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .top h1 { font-size: 1.125rem; max-width: 34ch; }
 .logo { display: flex; padding: 4px; }
-.tabs { display: flex; gap: 4px; margin-inline-start: 8px; }
-.tabs a { padding: 8px 14px; border-radius: 7px; color: inherit; text-decoration: none; font-weight: 600; }
-.tabs a:hover, .tabs [aria-current] { background: var(--tint); }
 .top-actions { display: flex; gap: 8px; margin-inline-start: auto; min-width: 0; max-width: 100%; }
 .top-actions button { flex: none; }
 .top-actions .me { flex: 0 1 auto; min-width: 0; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -155,32 +152,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .story-link[aria-current] .chip { background: var(--panel); }
 .add { display: grid; gap: 8px; }
 .add button { justify-self: start; }
-
-/* Sprints */
-.sprints { flex: 1; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.columns { flex: 1; display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; padding: 4px 4px 20px; margin: -4px; }
-.column { flex: 0 0 310px; background: var(--panel); border-radius: var(--radius); padding: 16px 12px; display: grid; gap: 14px; outline: 2px solid transparent; }
-.column.over { outline-color: var(--action); }
-.column header { padding-inline: 4px; }
-.column header .row { min-height: 40px; }
-.column h2 { min-width: 0; flex: 1; }
-.goal { margin-top: 4px; overflow-wrap: anywhere; }
-.load { margin-top: 8px; font-size: .9375rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.meter { height: 8px; margin-bottom: 5px; border-radius: 4px; background: var(--tint); overflow: hidden; }
-.meter i { display: block; height: 100%; background: var(--action); }
-.over .meter i { background: var(--red); }
-.load b { color: var(--red); }
-.column > ul { display: grid; gap: 8px; }
-.ticket { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: grab; background: var(--panel); }
-.ticket.dragging { opacity: .45; }
-.ticket.target { box-shadow: 0 -4px 0 -1px var(--action); }
-.ticket-title { width: 100%; padding: 2px 0; min-height: 32px; border: 0; background: none; text-align: start; font-weight: 500; overflow-wrap: anywhere; }
-.ticket-title:hover:not(:disabled) { background: none; text-decoration: underline; }
-.ticket .quiet { margin-inline-start: -8px; min-height: 34px; }
-.ticket .move { width: 84px; min-height: 34px; padding: 3px 6px; border-color: transparent; background: none; cursor: pointer; }
-.ticket .move:hover { border-color: var(--field-line); }
-.move option { color: var(--ink); background: var(--panel); }
-.empty { padding: 16px 4px; }
+.export { margin: 24px 8px 0; }
 
 dialog { width: min(500px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 24px; background: var(--panel); color: var(--ink); }
 dialog::backdrop { background: #0c1226a6; }
@@ -195,11 +167,9 @@ dialog h2 { font-size: 1.375rem; }
   .stories { border-inline-start: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 520px) {
-  .home, .top, .table-area, .sprints { padding-inline: 16px; }
+  .home, .top, .table-area { padding-inline: 16px; }
   .fan .card { margin-inline: -13px; }
   .top h1 { flex: 1; }
-  .tabs { order: 3; margin: 0; flex: 1 1 100%; }
-  .tabs a { flex: 1; text-align: center; }
   .story-head h2 { font-size: 1.375rem; }
   .table-area { padding-top: 20px; gap: 16px; }
   .felt { padding: 20px 12px; gap: 20px; }
@@ -208,7 +178,6 @@ dialog h2 { font-size: 1.375rem; }
   .players .card { width: 50px; height: 70px; font-size: 1.375rem; }
   .hand { gap: 10px 6px; }
   .hand .card { width: 48px; height: 66px; font-size: 1.375rem; }
-  .column { flex-basis: min(310px, 86vw); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .card.face { animation: flip .3s ease-out; }

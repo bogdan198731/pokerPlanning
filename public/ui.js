@@ -92,7 +92,7 @@ export function StoryDialog({ team, story, send, onClose }) {
 }
 
 /** One line adds one story, so a list can be pasted straight in. */
-export function AddStories({ team, send, sprintId = null }) {
+export function AddStories({ team, send }) {
   const [value, setValue] = useState('');
   const titles = value.split('\n').map((t) => t.trim()).filter(Boolean);
   // Checked here as well as on the server, so a refused list is never lost.
@@ -103,7 +103,7 @@ export function AddStories({ team, send, sprintId = null }) {
   else if (titles.length > room) problem = `This team has room for ${room} more stories, and the list has ${titles.length}.`;
   function add(event) {
     event.preventDefault();
-    if (titles.length && !problem && send('addStories', { titles, sprintId })) setValue('');
+    if (titles.length && !problem && send('addStories', { titles })) setValue('');
   }
   return html`
     <form class="add" onSubmit=${add}>

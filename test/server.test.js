@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -153,11 +153,6 @@ test('an edit changes only the fields it names', async () => {
   assert.deepEqual([story().title, story().estimate], ['Login', '5']);
   ana.send('editStory', { storyId, estimate: null });
   await ana.until(() => story().estimate === null, 'cleared estimate');
-  ana.send('addSprint', { name: 'S1', goal: 'G', capacity: 20 });
-  await ana.until(() => ana.team.sprints.length, 'sprint');
-  ana.send('editSprint', { sprintId: ana.team.sprints[0].id, capacity: null });
-  await ana.until(() => ana.team.sprints[0].capacity === null, 'cleared capacity');
-  assert.equal(ana.team.sprints[0].goal, 'G');
 });
 
 test('a full backlog can be pasted at once, and no more than that', async () => {
@@ -213,19 +208,30 @@ test('teams are isolated from each other', async () => {
   assert.equal(ana.team.members.length, 1);
 });
 
-test('sprints hold stories, and deleting one returns them to the backlog', async () => {
-  const { players: [ana] } = await table('Ana');
-  ana.send('addSprint', { name: 'Sprint 1', goal: 'Ship', capacity: '20' });
-  await ana.until(() => ana.team.sprints.length === 1, 'sprint');
-  const [sprint] = ana.team.sprints;
-  assert.equal(sprint.capacity, 20);
-  const [first, second] = ana.team.stories;
-  ana.send('moveStory', { storyId: second.id, sprintId: sprint.id, beforeId: first.id });
-  await ana.until(() => ana.team.stories[0].id === second.id, 'reorder');
-  assert.equal(ana.team.stories[0].sprintId, sprint.id);
-  ana.send('deleteSprint', { sprintId: sprint.id });
-  await ana.until(() => !ana.team.sprints.length, 'delete');
-  assert.ok(ana.team.stories.every((s) => s.sprintId === null));
+test('a team saved by the version with sprints still opens, and its sprint data is kept', async () => {
+  const id = 'saved-by-sprints';
+  const file = join(dataDir, `${id}.json`);
+  const sprints = [{ id: 's1', name: 'Sprint 1', goal: '', capacity: 20 }];
+  writeFileSync(file, JSON.stringify({
+    id, name: 'Old', deck: ['1', '2', '3'], autoReveal: true, currentId: 'a', sprints,
+    stories: [{ id: 'a', title: 'Login', link: '', notes: '', estimate: '2', sprintId: 's1', round: { revealed: false, votes: {} } }],
+  }));
+  const ana = new Player(id, 'Ana');
+  await ana.until(() => ana.team, 'join');
+  assert.equal(ana.current.title, 'Login');
+  assert.equal(ana.team.sprints, undefined);
+  ana.send('addStories', { titles: ['Search'] });
+  await ana.until(() => ana.team.stories.length === 2, 'story');
+  ana.ws.close();
+  await ana.until(() => ana.closed, 'close');
+  let saved;
+  for (let i = 0; i < 100 && saved?.stories.length !== 2; i++) {
+    await new Promise((r) => setTimeout(r, 10));
+    saved = JSON.parse(readFileSync(file, 'utf8'));
+  }
+  assert.equal(saved.stories.length, 2);
+  assert.deepEqual(saved.sprints, sprints);
+  assert.equal(saved.stories[0].sprintId, 's1');
 });
 
 test('work survives everyone leaving, and a returning voter keeps their vote', async () => {
