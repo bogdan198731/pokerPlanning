@@ -29,13 +29,16 @@ function StoryList({ team, send, lookingAt, onLook }) {
   const [clearing, setClearing] = useState(false);
   const open = team.stories.filter((s) => s.estimate === null);
   const done = team.stories.filter((s) => s.estimate !== null);
+  // On the current story, count like the table does: only people who are here.
+  const here = new Set(team.members.filter((m) => !m.spectator).map((m) => m.id));
+  const votesOn = (s) => (s.id === team.currentId ? s.votes.filter((v) => here.has(v.id)) : s.votes).length;
   const item = (s) => html`
     <li key=${s.id}>
       <button class=${`story-link ${s.id === lookingAt ? 'looking' : ''}`} aria-current=${s.id === team.currentId ? 'true' : null} onClick=${() => onLook(s.id)}>
         <span>${s.title}</span>
         ${s.estimate !== null
           ? html`<b class="chip">${s.estimate}</b>`
-          : s.votes.length > 0 && html`<small>${s.votes.length} voted</small>`}
+          : votesOn(s) > 0 && html`<small>${votesOn(s)} voted</small>`}
       </button>
     </li>`;
   return html`
@@ -81,9 +84,14 @@ function Results({ team, story, summary, send }) {
   // Votes far apart need another round, so saving then takes a deliberate choice.
   const preset = summary.wide ? null : summary.suggestion;
   const choice = picked ?? preset ?? '';
-  const outliers = listNames.format(summary.outliers.flatMap((value) =>
-    story.votes.filter((v) => v.value === value).map((v) => `${v.name} (${value})`)));
-  const unsure = story.votes.filter((v) => v.value === UNSURE).map((v) => v.name);
+  // Only people who are still here can explain their card.
+  const isHere = (v) => team.members.some((m) => m.id === v.id);
+  const withCard = (list) => listNames.format(list.map((v) => `${v.name} (${v.value})`));
+  const outliers = summary.outliers.flatMap((value) => story.votes.filter((v) => v.value === value));
+  const toExplain = outliers.filter(isHere);
+  const unsure = story.votes.filter((v) => v.value === UNSURE);
+  const toAsk = unsure.filter(isHere);
+  const left = [...outliers, ...unsure].filter((v) => !isHere(v));
   const tired = story.votes.filter((v) => v.value === BREAK).map((v) => v.name);
   const allDone = story.saved && team.stories.every((s) => s.estimate !== null);
   const most = Math.max(...summary.distribution.map((d) => d.count));
@@ -97,8 +105,9 @@ function Results({ team, story, summary, send }) {
     <section class="results" aria-label="Results" tabindex="-1">
       <div class="results-text">
         <h3 role="status">${headline}</h3>
-        ${unsure.length > 0 && html`<p>First ask ${listNames.format(unsure)} what is unclear.</p>`}
-        ${summary.wide && html`<p>Ask ${outliers} to explain, then vote again.</p>`}
+        ${toAsk.length > 0 && html`<p>First ask ${listNames.format(toAsk.map((v) => v.name))} what is unclear.</p>`}
+        ${summary.wide && html`<p>${toExplain.length ? `Ask ${withCard(toExplain)} to explain, then vote again.` : 'Talk about it, then vote again.'}</p>`}
+        ${left.length > 0 && html`<p>${withCard(left)} ${left.length === 1 ? 'has' : 'have'} left.</p>`}
         ${tired.length > 0 && html`<p>${listNames.format(tired)} asked for a break.</p>`}
         ${summary.average !== null && !summary.consensus && html`<p>Average ${summary.average}</p>`}
       </div>
@@ -126,8 +135,19 @@ function Results({ team, story, summary, send }) {
 }
 
 function Hand({ team, story, send }) {
+  // On a phone the cards stay at the bottom of the screen, and the count and
+  // "Reveal cards" sit right above them, so those need to know how tall this is.
+  const hand = useRef();
+  useEffect(() => {
+    const { parentElement } = hand.current;
+    const observer = new ResizeObserver(() => {
+      if (hand.current) parentElement.style.setProperty('--hand', `${hand.current.offsetHeight}px`);
+    });
+    observer.observe(hand.current);
+    return () => { observer.disconnect(); parentElement.style.removeProperty('--hand'); };
+  }, []);
   return html`
-    <div class="hand" role="group" aria-label="Your cards">
+    <div class="hand" ref=${hand} role="group" aria-label="Your cards">
       ${[...team.deck, ...SPECIAL_CARDS].map((value) => {
         const chosen = story.myVote === value;
         return html`<button class=${cardClass(value)} key=${value} aria-pressed=${chosen} aria-label=${CARD_NAMES[value] ?? value} title=${CARD_NAMES[value] ?? null}
@@ -158,6 +178,9 @@ export function EstimateView({ team, send }) {
     call = waiting ? 'The team is waiting for your vote.' : "You haven't voted yet.";
   }
   const voted = voters.filter((m) => story?.votes.some((v) => v.id === m.id)).length;
+
+  // Someone leaving does not reveal the cards, as that is often just a reload. So say what to do.
+  const allVoted = voted === voters.length && story?.votes.length > 1;
 
   // Revealing or moving on removes the button that was just used. Without this, someone on a
   // keyboard would have to start again from the top of the page.
@@ -205,8 +228,8 @@ export function EstimateView({ team, send }) {
             <${Players} team=${team} story=${story} summary=${summary} />
             ${!story.revealed && html`
               <div class="row reveal">
-                <span role="status">${voted} of ${voters.length} voted</span>
-                <button class="on-felt" disabled=${!story.votes.length} onClick=${() => send('reveal', { storyId: story.id })}>Reveal cards</button>
+                <span role="status">${allVoted ? 'Everyone here has voted' : `${voted} of ${voters.length} voted`}</span>
+                <button class=${`on-felt ${allVoted ? '' : 'waiting'}`} disabled=${!story.votes.length} onClick=${() => send('reveal', { storyId: story.id })}>Reveal cards</button>
               </div>`}
           </div>
           ${story.revealed && html`<${Results} key=${story.id} ...${{ team, story, summary, send }} />`}

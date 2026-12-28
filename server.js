@@ -5,7 +5,7 @@ import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Store } from './lib/store.js';
-import { UserError, applyAction, createTeam, nameAtTable, revealIfComplete, text, viewFor } from './lib/team.js';
+import { UserError, applyAction, createTeam, isSettled, nameAtTable, revealIfComplete, text, viewFor } from './lib/team.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(ROOT, 'public');
@@ -130,9 +130,10 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
     if (!room.has(ws) && room.size >= MAX_CONNECTIONS_PER_TEAM) throw new UserError('This team is full right now.');
 
     const current = team.stories.find((s) => s.id === team.currentId);
+    const votes = current && !isSettled(current) ? current.round.votes : {}; // a finished round no longer needs telling apart
     const taken = [
       ...[...room].map((other) => other.member),
-      ...Object.entries(current?.round.votes ?? {}).map(([voter, vote]) => ({ id: voter, name: vote.name })),
+      ...Object.entries(votes).map(([voter, vote]) => ({ id: voter, name: vote.name })),
     ].filter((other) => other.id !== id).map((other) => other.name);
     member.name = nameAtTable(team, id, member.name, taken, Date.now() - startedAt < returnMs); // everyone returns at once after a restart
 

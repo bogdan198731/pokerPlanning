@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECKS, orderDeck, splitLink, storiesCsv, summarise } from '../public/shared.js';
+import { DECKS, orderDeck, splitLink, storiesCsv, summarise, splitDuplicates } from '../public/shared.js';
 
 const votes = (...values) => values.map((value, i) => ({ id: String(i), name: `P${i}`, value }));
 const fib = DECKS.fibonacci.cards;
@@ -39,6 +39,19 @@ test('a link at either end of a pasted line is taken out of the title', () => {
   for (const line of ['PAY-1 Refund', link, `Block ${link} for guests`, 'Open javascript:alert(1)', 'Fix https://', 'Well-known bug -']) {
     assert.deepEqual(splitLink(line), { title: line, link: '' }, line);
   }
+});
+
+test('stories already waiting, or pasted twice, are left out', () => {
+  const stories = [
+    { title: 'Login', link: '', estimate: null },
+    { title: 'Search', link: '', estimate: '3' },
+    { title: 'Bug', link: 'https://t.example.com/1', estimate: null },
+  ];
+  const lines = [' login ', 'Search', 'Export', 'EXPORT', 'Bug https://t.example.com/2', 'Bug https://t.example.com/1'];
+  assert.deepEqual(splitDuplicates(lines, stories), {
+    fresh: ['Search', 'Export', 'Bug https://t.example.com/2'],
+    repeated: ['login', 'EXPORT', 'Bug'],
+  });
 });
 
 test('T-shirt sizes follow deck order and have no average', () => {

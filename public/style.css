@@ -131,6 +131,8 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .reveal { justify-content: center; }
 .on-felt { background: #fff; color: #18213d; border-color: #fff; }
 .on-felt:hover:not(:disabled) { background: #dde5f8; }
+.on-felt.waiting { background: none; color: #fff; }
+.on-felt.waiting:hover:not(:disabled) { background: #ffffff1f; }
 .on-felt:focus-visible { outline-color: #fff; }
 .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding-top: 12px; }
 .hand .card { transition: transform .15s; }
@@ -161,6 +163,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .story-link[aria-current] .chip { background: var(--panel); }
 .add { display: grid; gap: 8px; }
 .add button { justify-self: start; }
+.skipped { color: var(--muted); overflow-wrap: anywhere; }
 .list-actions { margin: 24px 8px 0; }
 
 dialog { width: min(500px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 24px; background: var(--panel); color: var(--ink); }
@@ -191,6 +194,12 @@ dialog h2 { font-size: 1.375rem; }
   .estimate .card.chars-3 { font-size: 1.125rem; }
   .estimate .card.chars-4 { font-size: 1rem; }
   .estimate .card.chars-5 { font-size: .9375rem; }
+}
+/* Phones: the voting cards and "Reveal cards" stay on screen however many people are at the table. */
+@media (max-width: 520px) and (min-height: 480px) {
+  .felt { display: flex; flex-direction: column; justify-content: center; }
+  .hand { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 12px 16px; background: var(--page); max-height: 45vh; overflow-y: auto; }
+  .reveal { position: sticky; bottom: var(--hand, 0px); z-index: 1; margin: 0 -12px -20px; padding: 10px 12px; background: var(--felt); border-radius: 0 0 18px 18px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .card.face { animation: flip .3s ease-out; }

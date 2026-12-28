@@ -89,3 +89,25 @@ export function summarise(votes, deck) {
     outliers: wide ? [low, high].filter((v) => v !== suggestion || v !== lowerMiddle) : [],
   };
 }
+
+/**
+ * Leaves out lines for stories that are already waiting to be estimated, or that appear twice.
+ * Two stories with the same title but different ticket links are different stories.
+ */
+export function splitDuplicates(lines, stories) {
+  const key = (title) => title.trim().replace(/\s+/g, ' ').toLowerCase();
+  const known = stories.filter((s) => s.estimate === null).map((s) => ({ title: key(s.title), link: s.link }));
+  const fresh = [];
+  const repeated = [];
+  for (const line of lines) {
+    if (typeof line !== 'string') { fresh.push(line); continue; } // refused later, with a reason
+    const { title, link } = splitLink(line);
+    const same = known.some((k) => k.title === key(title) && (!k.link || !link || k.link === link));
+    if (same) repeated.push(title.trim());
+    else {
+      known.push({ title: key(title), link });
+      fresh.push(line);
+    }
+  }
+  return { fresh, repeated };
+}

@@ -1,4 +1,4 @@
-import { LIMITS, splitLink } from './shared.js';
+import { LIMITS, splitLink, splitDuplicates } from './shared.js';
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
 
 /** Custom cards can hold up to five characters, which need smaller, narrower text. */
@@ -101,7 +101,9 @@ export function StoryDialog({ team, story, send, onClose }) {
 /** One line adds one story, so a list can be pasted straight in. */
 export function AddStories({ team, send }) {
   const [value, setValue] = useState('');
-  const titles = value.split('\n').map((t) => t.trim()).filter(Boolean);
+  const lines = value.split('\n').map((t) => t.trim()).filter(Boolean);
+  const { fresh: titles, repeated } = splitDuplicates(lines, team.stories);
+  const more = repeated.length - 3;
   // Checked here as well as on the server, so a refused list is never lost.
   const tooLong = titles.map((t) => splitLink(t).title).find((t) => t.length > LIMITS.title);
   const room = LIMITS.stories - team.stories.length;
@@ -117,6 +119,7 @@ export function AddStories({ team, send }) {
       <${Field} label="Add stories" hint="One per line. A link at the start or end becomes the ticket link.">
         <textarea rows=${Math.min(6, Math.max(2, value.split('\n').length))} value=${value} onInput=${(e) => setValue(e.target.value)}></textarea>
       <//>
+      ${repeated.length > 0 && html`<p class="skipped" role="status">Already on the list, so skipped: ${repeated.slice(0, 3).join(', ')}${more > 0 ? ` and ${more} more` : ''}</p>`}
       ${problem && html`<p class="error" role="alert">${problem}</p>`}
       <button disabled=${!titles.length || problem}>${titles.length > 1 ? `Add ${titles.length} stories` : 'Add story'}</button>
     </form>`;

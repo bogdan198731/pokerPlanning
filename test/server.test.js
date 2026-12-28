@@ -277,6 +277,32 @@ test('people with the same name can be told apart, also after a restart brings e
   await firstBack.until(() => names(firstBack).includes('Ana Pop'), 'a new name without a number');
 });
 
+test('a vote on a finished story does not put a number after a name', async () => {
+  const { id } = await newTeam();
+  const join_ = (n) => new Player(id, 'Ana', { token: `token-number-${n}-padded` });
+  const first = join_(1);
+  await first.until(() => first.team, 'first');
+  first.send('addStories', { titles: ['Login'] });
+  await first.until(() => first.current, 'story');
+  const storyId = first.current.id;
+  first.send('vote', { storyId, value: '3' });
+  first.send('reveal', { storyId });
+  first.send('accept', { storyId, value: '3' });
+  await first.until(() => first.current.saved, 'estimate');
+  first.ws.close();
+  await first.until(() => first.closed, 'first to leave');
+  const second = join_(2);
+  await second.until(() => second.team, 'second');
+  assert.equal(second.team.members[0].name, 'Ana');
+});
+
+test('a story that is already waiting is not added again', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  bo.send('addStories', { titles: ['login', 'Export'] });
+  await ana.until(() => ana.team.stories.length === 3, 'only the new story');
+  assert.deepEqual(ana.team.stories.map((s) => s.title), ['Login', 'Search', 'Export']);
+});
+
 test('a number after a name goes away once nobody else has that name', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'poker-'));
   const calm = await startServer({ port: 0, dataDir: dir, returnMs: 0 }); // long after a restart
@@ -323,7 +349,7 @@ test('a full backlog can be pasted at once, and no more than that', async () => 
   const { id } = await newTeam();
   const ana = new Player(id, 'Ana');
   await ana.until(() => ana.team, 'join');
-  ana.send('addStories', { titles: Array(500).fill('ă'.repeat(200)) });
+  ana.send('addStories', { titles: Array.from({ length: 500 }, (_, i) => String(i).padEnd(200, 'ă')) });
   await ana.until(() => ana.team.stories.length === 500, '500 stories');
   ana.send('addStories', { titles: ['one more'] });
   await ana.until(() => ana.error, 'refusal');
