@@ -26,7 +26,8 @@ const HEADERS = {
 const MAX_CONNECTIONS_PER_TEAM = 100;
 const TEAMS_PER_HOUR = 30;
 
-export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientIpHeader = '', heartbeatMs = 30000 } = {}) {
+export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientIpHeader = '', heartbeatMs = 30000,
+  version = process.env.RENDER_GIT_COMMIT?.slice(0, 7) } = {}) {
   const store = new Store(dataDir);
   const rooms = new Map(); // team id -> Set of joined sockets
   let creations = new Map(); // ip -> teams created in the current hour
@@ -54,7 +55,7 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
 
   async function handle(req, res) {
     const path = new URL(req.url, 'http://localhost').pathname;
-    if (path === '/healthz') return send(res, 200, { ok: true, version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) });
+    if (path === '/healthz') return send(res, 200, { ok: true, version });
 
     if (path === '/api/teams' && req.method === 'POST') {
       const ip = clientIp(req);
@@ -111,7 +112,7 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
     const byMember = new Map();
     for (const ws of rooms.get(team.id) ?? []) {
       const { id } = ws.member;
-      if (!byMember.has(id)) byMember.set(id, JSON.stringify({ type: 'state', team: viewFor(team, members, id) }));
+      if (!byMember.has(id)) byMember.set(id, JSON.stringify({ type: 'state', version, team: viewFor(team, members, id) }));
       ws.send(byMember.get(id));
     }
   };

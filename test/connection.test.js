@@ -23,29 +23,62 @@ async function freezableProxy(target) {
   };
 }
 
+/** The parts of a browser that the connection uses. */
+async function browserAt(port) {
+  const stored = new Map();
+  globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) };
+  globalThis.location = { protocol: 'http:', host: `localhost:${port}` };
+  globalThis.addEventListener ??= () => {}; // window events do not exist in Node
+  globalThis.removeEventListener ??= () => {};
+  globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  return import('../public/connection.js');
+}
+const until = async (check, what) => {
+  for (let i = 0; i < 400; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 10)); }
+  throw new Error(`Timed out waiting for ${what}`);
+};
+async function newTeam(port) {
+  const res = await fetch(`http://localhost:${port}/api/teams`, { method: 'POST', body: '{"name":"T","deck":"powers"}' });
+  return (await res.json()).id;
+}
+
+test('a page left open is told when the server comes back with a new version', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'poker-'));
+  let app = await startServer({ port: 0, dataDir, version: 'one' });
+  const { port } = app;
+  const { connect } = await browserAt(port);
+  let states = 0;
+  let updates = 0;
+  const connection = connect(await newTeam(port), () => ({ name: 'Ana', spectator: false }), {
+    onTeam: () => { states += 1; }, onStatus: () => {}, onError: () => {}, onMissing: () => {}, onUpdate: () => { updates += 1; },
+  });
+  try {
+    await until(() => states === 1, 'first join');
+    for (const [version, expected] of [['one', 0], ['two', 1]]) {
+      const before = states;
+      await app.close();
+      app = await startServer({ port, dataDir, version });
+      await until(() => states > before, 'joining again');
+      assert.equal(updates, expected, version);
+    }
+  } finally {
+    connection.stop();
+    await app.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('notices a connection that died silently and joins again', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'poker-'));
   const app = await startServer({ port: 0, dataDir });
   const proxy = await freezableProxy(app.port);
-  const stored = new Map();
-  globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) };
-  globalThis.location = { protocol: 'http:', host: `localhost:${proxy.port}` };
-  globalThis.addEventListener ??= () => {}; // window events do not exist in Node
-  globalThis.removeEventListener ??= () => {};
-  globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
-  const { connect } = await import('../public/connection.js');
-
-  const res = await fetch(`http://localhost:${app.port}/api/teams`, { method: 'POST', body: '{"name":"T","deck":"powers"}' });
-  const { id } = await res.json();
+  const { connect } = await browserAt(proxy.port);
+  const id = await newTeam(app.port);
   let states = 0;
   const statuses = [];
   const connection = connect(id, () => ({ name: 'Ana', spectator: false }), {
-    onTeam: () => { states += 1; }, onStatus: (s) => statuses.push(s), onError: () => {}, onMissing: () => {},
+    onTeam: () => { states += 1; }, onStatus: (s) => statuses.push(s), onError: () => {}, onMissing: () => {}, onUpdate: () => {},
   }, { checkEvery: 200, patience: 200 });
-  const until = async (check, what) => {
-    for (let i = 0; i < 400; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 10)); }
-    throw new Error(`Timed out waiting for ${what}`);
-  };
   try {
     await until(() => states === 1, 'first join');
     await new Promise((r) => setTimeout(r, 700));

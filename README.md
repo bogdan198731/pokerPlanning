@@ -34,7 +34,7 @@ The app is one Node.js process that needs:
 4. Choose **New > Blueprint**, connect the repository, review the plan and click **Deploy Blueprint**.
 5. When it is live, open the `onrender.com` address Render shows, create a team and send its link.
 
-Every push to the connected branch deploys again. The app is offline for a few seconds each time, and open boards reconnect by themselves, so avoid pushing during a planning session. Render snapshots the disk daily and keeps snapshots for seven days.
+Every push to the connected branch deploys again. The app is offline for a few seconds each time, and open boards reconnect by themselves and offer to reload the page, so avoid pushing during a planning session. Render snapshots the disk daily and keeps snapshots for seven days.
 
 ### Docker
 

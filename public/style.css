@@ -107,6 +107,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .top-actions button { flex: none; }
 .top-actions .me { flex: 0 1 auto; min-width: 0; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .offline { padding: 8px 24px; background: var(--back); color: #fff; font-weight: 600; }
+.updated { padding: 8px 24px; background: var(--tint); font-weight: 600; }
 
 /* Estimate */
 .estimate { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }

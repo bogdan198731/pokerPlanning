@@ -45,12 +45,13 @@ export const recentTeams = {
  * A phone that slept or lost its network can hold a dead connection that still looks open,
  * so the page asks the server for a sign of life and starts afresh when none comes.
  */
-export function connect(teamId, getProfile, { onTeam, onStatus, onError, onMissing },
+export function connect(teamId, getProfile, { onTeam, onStatus, onError, onMissing, onUpdate },
   { checkEvery = 20000, patience = 5000 } = {}) {
   let ws;
   let retry;
   let deadline;
   let attempts = 0;
+  let version; // of the server this page first joined
   let stopped = false;
 
   const join = () => ws.send(JSON.stringify({ type: 'join', teamId, token, ...getProfile() }));
@@ -86,6 +87,8 @@ export function connect(teamId, getProfile, { onTeam, onStatus, onError, onMissi
         return;
       }
       attempts = 0;
+      version ??= msg.version;
+      if (msg.version !== version) onUpdate();
       onStatus(true);
       const countdown = msg.team.timer;
       onTeam({ ...msg.team, timer: countdown && { endsAt: Date.now() + countdown.remaining } });

@@ -163,6 +163,7 @@ function Team({ teamId }) {
   const [me, setMe] = useState(profile.get);
   const [team, setTeam] = useState(null);
   const [online, setOnline] = useState(true);
+  const [updated, setUpdated] = useState(false); // the server now runs a newer version than this page
   const [missing, setMissing] = useState(false);
   const [refusal, setRefusal] = useState(null); // why the server would not let us in
   const [toast, setToast] = useState(null);
@@ -179,6 +180,7 @@ function Team({ teamId }) {
       onStatus: setOnline,
       onError: (message) => { setRefusal(message); setToast({ message }); },
       onMissing: () => { recentTeams.forget(teamId); setMissing(true); },
+      onUpdate: () => setUpdated(true),
     });
     return () => connection.current.stop();
   }, [teamId, joined]);
@@ -240,6 +242,7 @@ function Team({ teamId }) {
       </div>
     </header>
     ${!online && html`<p class="offline" role="status">Connection lost. Reconnecting…</p>`}
+    ${online && updated && html`<p class="updated row" role="status">Planning poker was updated. <button onClick=${() => location.reload()}>Reload the page</button></p>`}
     <${EstimateView} ...${props} />
     ${dialog === 'settings' && html`<${SettingsDialog} ...${props} me=${me} onProfile=${updateProfile} onClose=${() => setDialog(null)} />`}
     ${dialog === 'invite' && html`<${InviteDialog} onClose=${() => setDialog(null)} />`}
