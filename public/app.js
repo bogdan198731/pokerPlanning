@@ -195,8 +195,14 @@ function Team({ teamId }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Otherwise this tab would bring the old name and role back the next time it reconnects.
+  useEffect(() => profile.onChange(applyProfile), []);
+
   function updateProfile(next) {
     profile.set(next);
+    applyProfile(next);
+  }
+  function applyProfile(next) {
     latestProfile.current = next;
     setMe(next);
     connection.current?.rejoin();

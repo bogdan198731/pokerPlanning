@@ -21,6 +21,15 @@ export const profile = {
     return typeof saved?.name === 'string' && saved.name.trim() ? saved : null;
   },
   set: (value) => write('poker.profile', value),
+  /** Runs when another tab changes the profile. Returns a function that stops listening. */
+  onChange(callback) {
+    const changed = (event) => {
+      const saved = event.key === 'poker.profile' && profile.get();
+      if (saved) callback(saved);
+    };
+    addEventListener('storage', changed);
+    return () => removeEventListener('storage', changed);
+  },
 };
 
 export const recentTeams = {
