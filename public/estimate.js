@@ -1,4 +1,4 @@
-import { html, useState } from './vendor/htm-preact.js';
+import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
 import { BREAK, SPECIAL_CARDS, UNSURE, storiesCsv, summarise } from './shared.js';
 import { Timer } from './timer.js';
 import { AddStories, StoryDialog, cardClass } from './ui.js';
@@ -72,7 +72,7 @@ function Results({ team, story, summary, send }) {
   else if (summary.consensus) headline = unsure.length ? `Agreed on ${summary.suggestion}, but not everyone is sure` : `Everyone agrees on ${summary.suggestion}`;
   else if (summary.wide) headline = `From ${summary.low} to ${summary.high}: talk it through`;
   return html`
-    <section class="results" aria-label="Results">
+    <section class="results" aria-label="Results" tabindex="-1">
       <div class="results-text">
         <h3 role="status">${headline}</h3>
         ${unsure.length > 0 && html`<p>First ask ${listNames.format(unsure)} what is unclear.</p>`}
@@ -123,15 +123,24 @@ export function EstimateView({ team, send }) {
   const summary = story?.revealed ? summarise(story.votes, team.deck) : null;
   const voted = voters.filter((m) => story?.votes.some((v) => v.id === m.id)).length;
 
+  // Revealing or moving on removes the button that was just used. Without this, someone on a
+  // keyboard would have to start again from the top of the page.
+  const area = useRef();
+  const focused = document.activeElement; // before this update reaches the page
+  useEffect(() => {
+    if (!focused || focused.isConnected) return;
+    area.current.querySelector(story?.revealed ? '.results' : '.story-head h2')?.focus({ preventScroll: true });
+  }, [story?.id, story?.revealed]);
+
   return html`
-    <main class="estimate">
+    <main class="estimate" ref=${area}>
       <section class="table-area">
         ${!story ? html`
           <div class="blank"><h2>What are you estimating first?</h2>
           <p>Add your stories and the first one lands here, ready for votes.</p>
           <p class="muted">Here now: ${team.members.map((m) => m.name).join(', ')}</p></div>` : html`
           <div class="story-head">
-            <h2>${story.title}</h2>
+            <h2 tabindex="-1">${story.title}</h2>
             <div class="row">
               ${story.estimate !== null && html`<span>Estimate <b class="chip">${story.estimate}</b></span>`}
               ${story.link && html`<a href=${story.link} target="_blank" rel="noopener noreferrer">Open ticket</a>`}
