@@ -68,6 +68,15 @@ export function startServer({ port = 3000, dataDir = join(ROOT, 'data'), clientI
       return send(res, 201, { id: team.id });
     }
 
+    // Lets someone with an invite link see which team it is for before joining.
+    const [, teamId] = path.match(/^\/api\/teams\/([^/]+)$/) ?? [];
+    if (teamId && req.method === 'GET') {
+      const team = store.get(teamId);
+      if (team && !rooms.has(teamId)) store.release(teamId); // nobody is there, so do not keep it in memory
+      if (!team) return send(res, 404, { error: 'Team not found.' });
+      return send(res, 200, { name: team.name }, undefined, { 'Cache-Control': 'no-store' });
+    }
+
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed.' });
 
     const isPage = path === '/' || /^\/t\/[^/]+\/?$/.test(path);

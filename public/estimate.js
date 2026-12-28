@@ -1,5 +1,5 @@
 import { html, useEffect, useRef, useState } from './vendor/htm-preact.js';
-import { BREAK, SPECIAL_CARDS, UNSURE, storiesCsv, summarise } from './shared.js';
+import { BREAK, SPECIAL_CARDS, UNSURE, nextUnestimated, storiesCsv, summarise } from './shared.js';
 import { Timer } from './timer.js';
 import { AddStories, Dialog, StoryDialog, cardClass } from './ui.js';
 
@@ -176,6 +176,7 @@ export function EstimateView({ team, send }) {
   const voters = team.members.filter((m) => !m.spectator);
   const spectator = !voters.some((m) => m.id === team.me);
   const summary = story?.revealed ? summarise(story.votes, team.deck) : null;
+  const isNext = looking && nextUnestimated(team, team.currentId)?.id === looking.id;
   // What the team needs from someone who is reading another story.
   let call = '';
   if (looking && teamStory.revealed) call = teamStory.saved ? '' : 'The cards are revealed.';
@@ -201,6 +202,7 @@ export function EstimateView({ team, send }) {
   useEffect(() => {
     // On a phone the list is below the story, so bring what was just opened into view.
     if (looking && area.current.getBoundingClientRect().top < 0) area.current.scrollIntoView();
+    if (looking) area.current.firstElementChild.scrollTop = 0;
   }, [looking?.id]);
 
   return html`
@@ -215,6 +217,8 @@ export function EstimateView({ team, send }) {
               <span>Only you are looking at this story. The team is on <b>${teamStory.title}</b>.${call && html` <strong>${call}</strong>`}</span>
               <div class="row">
                 <button class=${call ? '' : 'primary'} onClick=${() => send('select', { storyId: story.id })}>Move the team here</button>
+                ${looking.estimate === null && html`
+                  <button aria-disabled=${isNext} onClick=${() => !isNext && send('doNext', { storyId: story.id })}>${isNext ? 'Up next' : 'Do this next'}</button>`}
                 <button class=${call ? 'primary' : ''} onClick=${() => setLookingId(null)}>Back to the team</button>
               </div>
             </div>`}

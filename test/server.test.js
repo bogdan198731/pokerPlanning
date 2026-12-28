@@ -135,6 +135,38 @@ test('when two people save different estimates, the first one stays and the seco
   await ana.until(() => estimate(second) === '8', 'the change');
 });
 
+test('a story can be put next in line', async () => {
+  const { players: [ana, bo] } = await table('Ana', 'Bo');
+  ana.send('addStories', { titles: ['Export', 'Urgent'] });
+  await ana.until(() => ana.team.stories.length === 4, 'stories');
+  const [login, , , urgent] = ana.team.stories.map((s) => s.id);
+  bo.send('doNext', { storyId: login }); // the current story stays where it is
+  bo.send('doNext', { storyId: urgent });
+  await ana.until(() => ana.team.stories[1].id === urgent, 'the new order');
+  assert.deepEqual(ana.team.stories.map((s) => s.title), ['Login', 'Urgent', 'Search', 'Export']);
+  assert.equal(ana.team.currentId, login);
+  ana.send('vote', { storyId: login, value: '3' });
+  ana.send('reveal', { storyId: login });
+  ana.send('accept', { storyId: login, value: '3', was: null });
+  await bo.until(() => bo.current.title === 'Urgent', 'the urgent story');
+});
+
+test('an invite link shows only the name of its team before joining', async () => {
+  const { id } = await newTeam({ name: 'Rockets', deck: 'fibonacci' });
+  const res = await fetch(url(`/api/teams/${id}`));
+  assert.deepEqual(await res.json(), { name: 'Rockets' });
+  assert.equal((await fetch(url('/api/teams/AAAAAAAAAAAAAAAA'))).status, 404);
+  assert.equal((await fetch(url('/api/teams/..%2F..%2Fpackage'))).status, 404);
+  // Asking while people are there must not lose what they are doing.
+  const ana = new Player(id, 'Ana');
+  await ana.until(() => ana.team, 'join');
+  ana.send('addStories', { titles: ['Login'] });
+  await ana.until(() => ana.current, 'story');
+  await fetch(url(`/api/teams/${id}`));
+  ana.send('addStories', { titles: ['Search'] });
+  await ana.until(() => ana.team.stories.length === 2, 'both stories');
+});
+
 test('the discussion timer is shared, can be extended, and clears when the team moves on', async () => {
   const { players: [ana, bo] } = await table('Ana', 'Bo');
   const [first, second] = ana.team.stories;

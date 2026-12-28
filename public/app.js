@@ -1,7 +1,7 @@
 import { html, render, useEffect, useRef, useState } from './vendor/htm-preact.js';
 import { connect, profile, recentTeams } from './connection.js';
 import { EstimateView } from './estimate.js';
-import { DECKS, SPECIAL_CARDS, justSaved, orderDeck, shorten } from './shared.js';
+import { DECKS, SPECIAL_CARDS, justSaved, orderDeck, parseCards, shorten } from './shared.js';
 import { useTimeUp } from './timer.js';
 import { Dialog, Field, blankField, cardClass, changedFields } from './ui.js';
 
@@ -18,7 +18,7 @@ function Home() {
     addEventListener('pageshow', onShow);
     return () => removeEventListener('pageshow', onShow);
   }, []);
-  const customCards = custom.split(/[\s,]+/).filter(Boolean);
+  const customCards = parseCards(custom);
   const preview = deck === 'custom'
     ? orderDeck([...new Set(customCards)].filter((c) => !SPECIAL_CARDS.includes(c)))
     : DECKS[deck].cards;
@@ -64,7 +64,7 @@ function Home() {
             </select>
           <//>
           ${deck === 'custom' && html`
-            <${Field} label="Your cards, lowest to highest" hint="Separate them with commas or spaces.">
+            <${Field} label="Your cards, lowest to highest" hint="Separate them with commas or spaces. Write half a point as 0.5.">
               <input value=${custom} onInput=${(e) => setCustom(e.target.value)} required placeholder="1, 2, 4, 6, 10" autocomplete="off" />
             <//>`}
           ${error && html`<p class="error" role="alert">${error}</p>`}
@@ -90,10 +90,20 @@ function ProfileFields({ name, setName, spectator, setSpectator }) {
     </label>`;
 }
 
-function JoinForm({ onJoin }) {
+function JoinForm({ teamId, onJoin, onMissing }) {
+  const [teamName, setTeamName] = useState('');
   const [name, setName] = useState('');
   const [spectator, setSpectator] = useState(false);
   const [problem, setProblem] = useState('');
+  useEffect(() => {
+    fetch(`/api/teams/${teamId}`).then(async (res) => {
+      if (res.status === 404) return onMissing();
+      if (!res.ok) return;
+      const team = await res.json();
+      setTeamName(team.name);
+      document.title = `Join ${team.name} · Planning poker`;
+    }).catch(() => {}); // joining still works without the name
+  }, []);
   function join(event) {
     event.preventDefault();
     const blank = blankField(event.target);
@@ -103,7 +113,10 @@ function JoinForm({ onJoin }) {
   return html`
     <main class="center">
       <form class="panel stack" onSubmit=${join}>
-        <h1>Join your team</h1>
+        <div>
+          <h1>Join ${teamName || 'your team'}</h1>
+          <p class="muted">Planning poker: estimate stories together, live.</p>
+        </div>
         <${ProfileFields} ...${{ name, setName, spectator, setSpectator }} />
         ${problem && html`<p class="error" role="alert">${problem}</p>`}
         <button class="primary">Join</button>
@@ -174,6 +187,7 @@ function Team({ teamId }) {
   const latestProfile = useRef(me);
   latestProfile.current = me;
   const joined = Boolean(me);
+  const notFound = () => { recentTeams.forget(teamId); setMissing(true); };
 
   useEffect(() => {
     if (!joined) return undefined;
@@ -188,7 +202,7 @@ function Team({ teamId }) {
       },
       onStatus: setOnline,
       onError: (message) => { setRefusal(message); setToast({ message }); },
-      onMissing: () => { recentTeams.forget(teamId); setMissing(true); },
+      onMissing: notFound,
       onUpdate: () => setUpdated(true),
     });
     return () => connection.current.stop();
@@ -227,7 +241,7 @@ function Team({ teamId }) {
       <a class="button primary" href="/">Create a team</a>
     </div></main>`;
   }
-  if (!me) return html`<${JoinForm} onJoin=${updateProfile} />`;
+  if (!me) return html`<${JoinForm} teamId=${teamId} onJoin=${updateProfile} onMissing=${notFound} />`;
   if (!team && refusal) {
     return html`<main class="center"><div class="panel stack">
       <h1>Can't join this team</h1>

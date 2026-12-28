@@ -122,3 +122,20 @@ export function justSaved(before, after) {
   });
   return saved.length === 1 ? saved[0] : null;
 }
+
+/** The next story to estimate after this one, starting again from the top at the end of the list. */
+export function nextUnestimated(team, afterId) {
+  const i = team.stories.findIndex((s) => s.id === afterId);
+  const order = [...team.stories.slice(i + 1), ...team.stories.slice(0, i + 1)];
+  return order.find((s) => s.estimate === null) ?? null;
+}
+
+/**
+ * Splits typed cards. In "0,5 1 2" the cards are separated by spaces, so that comma is a decimal
+ * one. In "1,2,3" and "1, 2, 3" commas separate the cards.
+ */
+export function parseCards(text) {
+  const parts = text.trim().split(/\s*;\s*|\s+/).filter(Boolean);
+  const decimal = parts.length > 1 && parts.every((p) => !p.includes(',') || /^\d+,\d+$/.test(p));
+  return decimal ? parts.map((p) => p.replace(',', '.')) : text.split(/[\s,;]+/).filter(Boolean);
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECKS, justSaved, orderDeck, splitLink, storiesCsv, summarise, splitDuplicates } from '../public/shared.js';
+import { DECKS, justSaved, parseCards, orderDeck, splitLink, storiesCsv, summarise, splitDuplicates } from '../public/shared.js';
 
 const votes = (...values) => values.map((value, i) => ({ id: String(i), name: `P${i}`, value }));
 const fib = DECKS.fibonacci.cards;
@@ -62,6 +62,16 @@ test('notices the one story that was just saved', () => {
   assert.equal(justSaved(before, [before[0], story('b', '8', true)]).id, 'b'); // changed later
   assert.equal(justSaved(before, [before[0], before[1], story('c', '8', true)]), null); // was not here before
   assert.equal(justSaved(before, [story('a', '5', true), story('b', '8', true)]), null); // back after a while
+});
+
+test('custom cards can be separated in several ways, and a decimal comma is understood', () => {
+  assert.deepEqual(parseCards('1, 2,4  8'), ['1', '2', '4', '8']);
+  assert.deepEqual(parseCards('1,2,3'), ['1', '2', '3']);
+  assert.deepEqual(parseCards('0,5 1 2 epic'), ['0.5', '1', '2', 'epic']);
+  assert.deepEqual(parseCards('0,5; 1; 2'), ['0.5', '1', '2']);
+  assert.deepEqual(parseCards('0.5, 1, 2'), ['0.5', '1', '2']);
+  assert.deepEqual(parseCards('S,M L,XL'), ['S', 'M', 'L', 'XL']);
+  assert.deepEqual(parseCards(' 0,5 '), ['0', '5']);
 });
 
 test('T-shirt sizes follow deck order and have no average', () => {
